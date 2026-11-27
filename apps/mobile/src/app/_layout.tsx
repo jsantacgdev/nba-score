@@ -7,6 +7,11 @@ import {
   Inter_800ExtraBold,
 } from '@expo-google-fonts/inter';
 import { Sora_500Medium, Sora_600SemiBold, Sora_700Bold } from '@expo-google-fonts/sora';
+import {
+  BarlowCondensed_600SemiBold,
+  BarlowCondensed_700Bold,
+  BarlowCondensed_800ExtraBold,
+} from '@expo-google-fonts/barlow-condensed';
 
 import { useEffect } from 'react';
 import { router, Stack } from 'expo-router';
@@ -48,6 +53,9 @@ export default function RootLayout() {
     Sora_500Medium,
     Sora_600SemiBold,
     Sora_700Bold,
+    BarlowCondensed_600SemiBold,
+    BarlowCondensed_700Bold,
+    BarlowCondensed_800ExtraBold,
   });
 
   if (!fontsLoaded) {

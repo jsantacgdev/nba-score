@@ -9,7 +9,7 @@ import {
   isSameDay,
   startOfDay,
 } from '@/lib/format';
-import { colors, fontSize, fontFamily, radius, spacing } from '@/constants/theme';
+import { colors, fontFamily, radius, spacing, type } from '@/constants/theme';
 
 type Props = {
   selectedDate: Date;
@@ -52,8 +52,13 @@ export function DateSelector({
 
   return (
     <View style={styles.container}>
-      <Pressable onPress={goToPreviousDay} style={styles.arrowButton}>
-        <Ionicons name="chevron-back" size={20} color={colors.text} />
+      <Pressable
+        onPress={goToPreviousDay}
+        accessibilityRole="button"
+        accessibilityLabel="Día anterior"
+        style={({ pressed }) => [styles.arrowButton, pressed && styles.arrowPressed]}
+      >
+        <Ionicons name="chevron-back" size={22} color={colors.textSecondary} />
       </Pressable>
 
       <ScrollView
@@ -67,11 +72,21 @@ export function DateSelector({
           const isToday = isSameDay(day, today);
           const count = gameCounts?.get(toDateKey(day)) ?? 0;
 
+          const partidos = `${count} ${count === 1 ? 'partido' : 'partidos'}`;
+
           return (
             <Pressable
               key={day.toISOString()}
               onPress={() => onDateChange(day)}
-              style={[styles.dayItem, isSelected && styles.dayItemSelected]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSelected }}
+              accessibilityLabel={`${getWeekdayLabel(day)} ${formatDayMonth(day)}, ${partidos}`}
+              style={({ pressed }) => [
+                styles.dayItem,
+                count === 0 && !isSelected && styles.dayItemEmpty,
+                pressed && !isSelected && styles.dayItemPressed,
+                isSelected && styles.dayItemSelected,
+              ]}
             >
               <Text style={[styles.dayWeekday, isSelected && styles.dayTextSelected]}>
                 {getWeekdayLabel(day)}
@@ -79,19 +94,22 @@ export function DateSelector({
               <Text style={[styles.dayNumber, isSelected && styles.dayTextSelected]}>
                 {formatDayMonth(day)}
               </Text>
-              {count >= 0 && (
-                <Text style={[styles.dayCount, isSelected && styles.dayCountSelected]}>
-                  {count} {count === 1 ? 'partido' : 'partidos'}
-                </Text>
-              )}
-              {isToday && !isSelected && count === 0 && <View style={styles.todayDot} />}
+              <Text style={[styles.dayCount, isSelected && styles.dayTextSelected]}>
+                {partidos}
+              </Text>
+              {isToday && !isSelected && <View style={styles.todayMark} />}
             </Pressable>
           );
         })}
       </ScrollView>
 
-      <Pressable onPress={goToNextDay} style={styles.arrowButton}>
-        <Ionicons name="chevron-forward" size={20} color={colors.text} />
+      <Pressable
+        onPress={goToNextDay}
+        accessibilityRole="button"
+        accessibilityLabel="Día siguiente"
+        style={({ pressed }) => [styles.arrowButton, pressed && styles.arrowPressed]}
+      >
+        <Ionicons name="chevron-forward" size={22} color={colors.textSecondary} />
       </Pressable>
     </View>
   );
@@ -101,16 +119,16 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: spacing.sm,
     paddingVertical: spacing.sm,
-    gap: spacing.xs,
   },
   arrowButton: {
-    width: 32,
-    height: 58,
+    width: 36,
+    height: 64,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
+  },
+  arrowPressed: {
     backgroundColor: colors.surface,
   },
   daysList: {
@@ -119,53 +137,54 @@ const styles = StyleSheet.create({
   },
   dayItem: {
     width: DAY_ITEM_WIDTH,
-    height: 58,
+    height: 64,
     backgroundColor: colors.surface,
     borderRadius: radius.md,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-    position: 'relative',
-    paddingVertical: 4,
+    overflow: 'hidden',
+  },
+  dayItemEmpty: {
+    opacity: 0.45,
+  },
+  dayItemPressed: {
+    backgroundColor: colors.surfaceLight,
   },
   dayItemSelected: {
     backgroundColor: colors.primary,
-    borderColor: colors.primary,
   },
   dayWeekday: {
+    ...type.label,
+    fontSize: 12,
+    lineHeight: 14,
     color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.displaySemibold,
-    letterSpacing: 0.5,
   },
   dayNumber: {
-    color: colors.text,
-    fontSize: fontSize.md, // antes fontSize.lg
-    fontFamily: fontFamily.displayBold,
-    marginTop: 1,
-    lineHeight: 20,
-  },
-  dayTextSelected: {
+    fontFamily: fontFamily.condensedHeavy,
+    fontSize: 21,
+    lineHeight: 24,
     color: colors.text,
   },
   dayCount: {
+    ...type.label,
+    fontSize: 10,
+    lineHeight: 12,
+    letterSpacing: 0.5,
     color: colors.textMuted,
-    fontSize: 9,
-    fontFamily: fontFamily.medium,
-    marginTop: 2,
-    letterSpacing: 0.2,
   },
-  dayCountSelected: {
-    color: colors.text,
-    opacity: 0.85,
+  // Texto oscuro sobre ámbar: el blanco no tiene contraste suficiente.
+  dayTextSelected: {
+    color: colors.background,
   },
-  todayDot: {
+  todayMark: {
     position: 'absolute',
-    bottom: 6,
-    width: 4,
-    height: 4,
-    borderRadius: 2,
+    bottom: 0,
+    left: spacing.md,
+    right: spacing.md,
+    height: 3,
+    borderTopLeftRadius: 2,
+    borderTopRightRadius: 2,
     backgroundColor: colors.primary,
   },
 });

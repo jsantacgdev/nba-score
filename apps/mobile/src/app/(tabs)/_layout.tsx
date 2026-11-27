@@ -1,7 +1,8 @@
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors } from '@/constants/theme';
+import { StyleSheet } from 'react-native';
+import { colors, type } from '@/constants/theme';
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
@@ -13,16 +14,19 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: {
-          backgroundColor: colors.surface,
+          backgroundColor: colors.background,
           borderTopColor: colors.border,
-          borderTopWidth: 1,
-          height: 60 + insets.bottom,
-          paddingBottom: insets.bottom + 4,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          height: 62 + insets.bottom,
+          paddingBottom: insets.bottom + 6,
           paddingTop: 8,
         },
         tabBarLabelStyle: {
+          ...type.label,
+          // 11 px y poco tracking: "CLASIFICACIÓN" tiene que caber en un quinto de pantalla.
           fontSize: 11,
-          fontWeight: '600',
+          lineHeight: 14,
+          letterSpacing: 0.4,
         },
       }}
     >
