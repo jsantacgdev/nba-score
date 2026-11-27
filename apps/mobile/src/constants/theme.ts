@@ -106,9 +106,12 @@ const tabular: TextStyle['fontVariant'] = ['tabular-nums'];
 /**
  * Estilos de texto con nombre. Las pantallas rediseñadas usan estos en vez
  * de combinar fontSize + fontFamily a mano.
+ *
+ * La condensada es solo para marcadores (resultados y horas de partido).
+ * Todo lo demás va en Inter, en mayúsculas y minúsculas normales.
  */
 export const type = {
-  /** Marcador principal de una tarjeta de partido. */
+  /** Resultado u hora de un partido. Lo único en condensada. */
   score: {
     fontFamily: fontFamily.condensedHeavy,
     fontSize: 38,
@@ -116,41 +119,42 @@ export const type = {
     fontVariant: tabular,
     color: colors.text,
   },
-  /** Título de pantalla: "PARTIDOS". */
+  /** Título de pantalla: "Partidos". */
   screenTitle: {
-    fontFamily: fontFamily.condensedHeavy,
-    fontSize: 34,
-    lineHeight: 36,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+    fontFamily: fontFamily.bold,
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: -0.4,
     color: colors.text,
   },
-  /** Cabecera de sección: "EN VIVO", "FINALIZADOS". */
+  /** Cabecera de sección: "En vivo", "Finalizados". */
   sectionLabel: {
-    fontFamily: fontFamily.condensedBold,
-    fontSize: 16,
-    lineHeight: 20,
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
-    color: colors.text,
-  },
-  /** Nombre de equipo en marcadores. */
-  teamName: {
-    fontFamily: fontFamily.condensedBold,
+    fontFamily: fontFamily.semibold,
     fontSize: 17,
-    lineHeight: 20,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase',
+    lineHeight: 22,
     color: colors.text,
   },
-  /** Etiqueta corta de estado: "FINAL", "Q3 · 4:12", "02:30". */
+  /** Nombre de equipo. */
+  teamName: {
+    fontFamily: fontFamily.semibold,
+    fontSize: 15,
+    lineHeight: 20,
+    color: colors.text,
+  },
+  /** Texto corto de apoyo: estado, cuarto, porcentajes, pestañas. */
   label: {
-    fontFamily: fontFamily.condensedBold,
-    fontSize: 14,
+    fontFamily: fontFamily.medium,
+    fontSize: 13,
     lineHeight: 17,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
     color: colors.textSecondary,
+  },
+  /** Cifra de una tabla o ficha (no un marcador): puntos, rebotes, balance. */
+  stat: {
+    fontFamily: fontFamily.semibold,
+    fontSize: 15,
+    lineHeight: 20,
+    fontVariant: tabular,
+    color: colors.text,
   },
   body: {
     fontFamily: fontFamily.regular,

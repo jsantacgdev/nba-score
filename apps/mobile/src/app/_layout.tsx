@@ -22,7 +22,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { queryClient } from '@/lib/queryClient';
-import { colors } from '@/constants/theme';
+import { colors, fontFamily } from '@/constants/theme';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -71,6 +71,8 @@ export default function RootLayout() {
             screenOptions={{
               headerStyle: { backgroundColor: colors.background },
               headerTintColor: colors.text,
+              headerTitleStyle: { fontFamily: fontFamily.semibold, fontSize: 17 },
+              headerShadowVisible: false,
               contentStyle: { backgroundColor: colors.background },
             }}
           >

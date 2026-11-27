@@ -1,6 +1,5 @@
 import { type ComponentRef, useEffect, useRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import {
   addDays,
   claveDia,
@@ -9,7 +8,7 @@ import {
   isSameDay,
   startOfDay,
 } from '@/lib/format';
-import { colors, fontFamily, radius, spacing, type } from '@/constants/theme';
+import { colors, radius, spacing, type } from '@/constants/theme';
 
 type Props = {
   selectedDate: Date;
@@ -19,7 +18,7 @@ type Props = {
   gameCounts?: Map<string, number>;
 };
 
-const DAY_ITEM_WIDTH = 64;
+const DAY_ITEM_WIDTH = 58;
 const DAY_ITEM_GAP = 8;
 
 const toDateKey = claveDia;
@@ -39,114 +38,115 @@ export function DateSelector({
     days.push(addDays(today, i));
   }
 
+  const anchoVisible = useRef(0);
+  const yaCentrado = useRef(false);
+
+  /** Desplazamiento que deja ese día en el centro de la tira. */
+  const offsetDe = (fecha: Date): number | null => {
+    const indice = days.findIndex((d) => isSameDay(d, fecha));
+    if (indice < 0) return null;
+    const ancho = anchoVisible.current || 300;
+    const offset =
+      spacing.lg + indice * (DAY_ITEM_WIDTH + DAY_ITEM_GAP) - (ancho - DAY_ITEM_WIDTH) / 2;
+    return Math.max(0, offset);
+  };
+
   useEffect(() => {
-    const selectedIndex = days.findIndex((d) => isSameDay(d, selectedDate));
-    if (selectedIndex >= 0 && scrollRef.current) {
-      const offset = selectedIndex * (DAY_ITEM_WIDTH + DAY_ITEM_GAP) - 120;
-      scrollRef.current.scrollTo({ x: Math.max(0, offset), animated: true });
-    }
+    // El primer centrado lo hace onContentSizeChange, cuando la tira ya mide
+    if (!yaCentrado.current) return;
+    const offset = offsetDe(selectedDate);
+    if (offset !== null) scrollRef.current?.scrollTo({ x: offset, animated: true });
   }, [selectedDate]);
 
-  const goToPreviousDay = () => onDateChange(addDays(selectedDate, -1));
-  const goToNextDay = () => onDateChange(addDays(selectedDate, 1));
+  /** "JUE" → "Jue": el selector no grita. */
+  const diaSemana = (d: Date) => {
+    const t = getWeekdayLabel(d);
+    return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
+  };
 
   return (
-    <View style={styles.container}>
-      <Pressable
-        onPress={goToPreviousDay}
-        accessibilityRole="button"
-        accessibilityLabel="Día anterior"
-        style={({ pressed }) => [styles.arrowButton, pressed && styles.arrowPressed]}
-      >
-        <Ionicons name="chevron-back" size={22} color={colors.textSecondary} />
-      </Pressable>
+    <ScrollView
+      ref={scrollRef}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={styles.container}
+      contentContainerStyle={styles.daysList}
+      onLayout={(e) => {
+        anchoVisible.current = e.nativeEvent.layout.width;
+      }}
+      // Al montar, la tira avisa de su tamaño varias veces mientras se
+      // colocan los días. Si se desplaza antes de que mida lo suficiente,
+      // Android recorta el desplazamiento y la tira se queda semanas atrás.
+      onContentSizeChange={(anchoContenido) => {
+        if (yaCentrado.current) return;
+        const offset = offsetDe(selectedDate);
+        if (offset === null) return;
+        if (anchoContenido < offset + anchoVisible.current) return;
+        yaCentrado.current = true;
+        scrollRef.current?.scrollTo({ x: offset, animated: false });
+      }}
+    >
+      {days.map((day) => {
+        const isSelected = isSameDay(day, selectedDate);
+        const isToday = isSameDay(day, today);
+        const count = gameCounts?.get(toDateKey(day)) ?? 0;
 
-      <ScrollView
-        ref={scrollRef}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.daysList}
-      >
-        {days.map((day) => {
-          const isSelected = isSameDay(day, selectedDate);
-          const isToday = isSameDay(day, today);
-          const count = gameCounts?.get(toDateKey(day)) ?? 0;
-
-          const partidos = `${count} ${count === 1 ? 'partido' : 'partidos'}`;
-
-          return (
-            <Pressable
-              key={day.toISOString()}
-              onPress={() => onDateChange(day)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: isSelected }}
-              accessibilityLabel={`${getWeekdayLabel(day)} ${formatDayMonth(day)}, ${partidos}`}
-              style={({ pressed }) => [
-                styles.dayItem,
-                count === 0 && !isSelected && styles.dayItemEmpty,
-                pressed && !isSelected && styles.dayItemPressed,
-                isSelected && styles.dayItemSelected,
+        return (
+          <Pressable
+            key={day.toISOString()}
+            onPress={() => onDateChange(day)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isSelected }}
+            accessibilityLabel={`${isToday ? 'Hoy, ' : ''}${getWeekdayLabel(day)} ${formatDayMonth(day)}, ${count} ${count === 1 ? 'partido' : 'partidos'}`}
+            style={({ pressed }) => [
+              styles.dayItem,
+              pressed && !isSelected && styles.dayItemPressed,
+              isSelected && styles.dayItemSelected,
+            ]}
+          >
+            {/* Seleccionado: fondo ámbar. Hoy: texto ámbar. Nada más. */}
+            <Text
+              style={[
+                styles.dayWeekday,
+                isToday && styles.dayTextToday,
+                isSelected && styles.dayTextSelected,
               ]}
             >
-              <Text style={[styles.dayWeekday, isSelected && styles.dayTextSelected]}>
-                {getWeekdayLabel(day)}
-              </Text>
-              <Text style={[styles.dayNumber, isSelected && styles.dayTextSelected]}>
-                {formatDayMonth(day)}
-              </Text>
-              <Text style={[styles.dayCount, isSelected && styles.dayTextSelected]}>
-                {partidos}
-              </Text>
-              {isToday && !isSelected && <View style={styles.todayMark} />}
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-
-      <Pressable
-        onPress={goToNextDay}
-        accessibilityRole="button"
-        accessibilityLabel="Día siguiente"
-        style={({ pressed }) => [styles.arrowButton, pressed && styles.arrowPressed]}
-      >
-        <Ionicons name="chevron-forward" size={22} color={colors.textSecondary} />
-      </Pressable>
-    </View>
+              {isToday ? 'Hoy' : diaSemana(day)}
+            </Text>
+            <Text
+              style={[
+                styles.dayNumber,
+                isToday && styles.dayTextToday,
+                isSelected && styles.dayTextSelected,
+              ]}
+            >
+              {formatDayMonth(day)}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexGrow: 0,
     paddingVertical: spacing.sm,
-  },
-  arrowButton: {
-    width: 36,
-    height: 64,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.md,
-  },
-  arrowPressed: {
-    backgroundColor: colors.surface,
   },
   daysList: {
     gap: DAY_ITEM_GAP,
-    paddingHorizontal: spacing.xs,
+    paddingHorizontal: spacing.lg,
   },
   dayItem: {
     width: DAY_ITEM_WIDTH,
-    height: 64,
+    height: 54,
     backgroundColor: colors.surface,
     borderRadius: radius.md,
     borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  dayItemEmpty: {
-    opacity: 0.45,
   },
   dayItemPressed: {
     backgroundColor: colors.surfaceLight,
@@ -157,34 +157,18 @@ const styles = StyleSheet.create({
   dayWeekday: {
     ...type.label,
     fontSize: 12,
-    lineHeight: 14,
+    lineHeight: 15,
     color: colors.textMuted,
   },
   dayNumber: {
-    fontFamily: fontFamily.condensedHeavy,
-    fontSize: 21,
-    lineHeight: 24,
-    color: colors.text,
+    ...type.stat,
+    fontSize: 15,
   },
-  dayCount: {
-    ...type.label,
-    fontSize: 10,
-    lineHeight: 12,
-    letterSpacing: 0.5,
-    color: colors.textMuted,
+  dayTextToday: {
+    color: colors.primary,
   },
   // Texto oscuro sobre ámbar: el blanco no tiene contraste suficiente.
   dayTextSelected: {
     color: colors.background,
-  },
-  todayMark: {
-    position: 'absolute',
-    bottom: 0,
-    left: spacing.md,
-    right: spacing.md,
-    height: 3,
-    borderTopLeftRadius: 2,
-    borderTopRightRadius: 2,
-    backgroundColor: colors.primary,
   },
 });

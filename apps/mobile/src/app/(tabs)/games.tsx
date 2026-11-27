@@ -6,7 +6,7 @@ import { GameCard } from '@/components/game/GameCard';
 import { DateSelector } from '@/components/game/DateSelector';
 import { useGamesByDate } from '@/hooks/useGamesByDate';
 import { fetchMostRecentGameDate } from '@/lib/api/games';
-import { formatLongDate, isSameDay, startOfDay } from '@/lib/format';
+import { isSameDay, startOfDay } from '@/lib/format';
 import { colors, spacing, type } from '@/constants/theme';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { useRecentDays, useUpcomingDays } from '@/hooks/useRecentDays';
@@ -62,12 +62,9 @@ export default function GamesScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.topBar}>
-        <View>
-          <Text style={styles.titulo} accessibilityRole="header">
-            Partidos
-          </Text>
-          <Text style={styles.subtitulo}>{formatLongDate(selectedDate)}</Text>
-        </View>
+        <Text style={styles.titulo} accessibilityRole="header">
+          Partidos
+        </Text>
         <SearchButton />
       </View>
 
@@ -140,7 +137,7 @@ export default function GamesScreen() {
 
             {showRecentDays && recentDays && recentDays.length > 0 && (
               <View style={styles.recentDaysSection}>
-                <SectionHeader title="Partidos pasados" accent={colors.textMuted} />
+                <SectionHeader title="Partidos pasados" />
                 {recentDays.map((day) => (
                   <CollapsibleDaySection
                     key={day.date.toISOString()}
@@ -170,11 +167,7 @@ function Section({
 }) {
   return (
     <View style={styles.section}>
-      <SectionHeader
-        title={title}
-        count={count}
-        accent={showLiveIndicator ? colors.live : colors.primary}
-      />
+      <SectionHeader title={title} count={count} live={showLiveIndicator} />
       {children}
     </View>
   );
@@ -191,10 +184,6 @@ const styles = StyleSheet.create({
   },
   titulo: {
     ...type.screenTitle,
-  },
-  subtitulo: {
-    ...type.label,
-    color: colors.primary,
   },
   listContent: { padding: spacing.lg, paddingTop: spacing.sm },
   section: { marginBottom: spacing.xl },

@@ -99,10 +99,22 @@ export function formatLongDate(date: Date): string {
 
 export function formatShortDate(date: Date): string {
   const e = enEspana(date);
-  return `${DIAS[e.getUTCDay()]}, ${e.getUTCDate()} ${MESES_CORTOS[e.getUTCMonth()]}`;
+  const dia = DIAS[e.getUTCDay()] ?? '';
+  // Siempre abre la línea: "Jueves, 26 nov"
+  return `${dia.charAt(0).toUpperCase()}${dia.slice(1)}, ${e.getUTCDate()} ${MESES_CORTOS[e.getUTCMonth()]}`;
 }
 
-export function formatMinutes(minutes: number): string {
+/**
+ * Minutos jugados. La base y ESPN dan minutos enteros: se escriben tal cual,
+ * "34", sin inventar segundos. El directo de la NBA trae segundos reales y
+ * entonces sale "33:12". Una tabla debe usar un único formato: pasa
+ * conSegundos según si alguna fila los trae.
+ */
+export function formatMinutes(
+  minutes: number,
+  conSegundos: boolean = !Number.isInteger(minutes),
+): string {
+  if (!conSegundos) return String(Math.round(minutes));
   const total = Math.round(minutes * 60);
   const m = Math.floor(total / 60);
   const s = total % 60;

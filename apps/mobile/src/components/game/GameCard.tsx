@@ -1,15 +1,8 @@
-import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated';
 import { router } from 'expo-router';
 import { Image } from 'expo-image';
 import { NumeroVivo } from '@/components/ui/NumeroVivo';
+import { PuntoVivo } from '@/components/ui/PuntoVivo';
 import type { Game } from '@/types/domain';
 import { formatShortDate, formatTime } from '@/lib/format';
 import { useRelojVivo } from '@/hooks/useRelojVivo';
@@ -60,9 +53,6 @@ export function GameCard({ game, showDate = false, probHome }: Props) {
       onPress={() => router.push({ pathname: '/game/[id]', params: { id: game.id } })}
       style={({ pressed }) => [
         styles.card,
-        {
-          backgroundImage: `linear-gradient(90deg, ${withAlpha(colorVisitante, 0.2)} 0%, rgba(0,0,0,0) 42%, rgba(0,0,0,0) 58%, ${withAlpha(colorLocal, 0.2)} 100%)`,
-        },
         isLive && styles.cardLive,
         pressed && styles.cardPressed,
       ]}
@@ -99,14 +89,13 @@ export function GameCard({ game, showDate = false, probHome }: Props) {
           </View>
         )}
 
-        {isLive ? (
+        {/* "Final" no se escribe: ya lo dice la sección y el perdedor va apagado */}
+        {isLive && (
           <View style={styles.enVivo}>
-            <PuntoPulsante />
+            <PuntoVivo />
             <Text style={styles.enVivoTexto}>{estado}</Text>
           </View>
-        ) : isFinal ? (
-          <Text style={styles.estado}>{estado}</Text>
-        ) : null}
+        )}
       </View>
 
       <Equipo
@@ -152,21 +141,6 @@ function Equipo({
       )}
     </View>
   );
-}
-
-function PuntoPulsante() {
-  const opacidad = useSharedValue(1);
-
-  useEffect(() => {
-    opacidad.value = withRepeat(
-      withTiming(0.25, { duration: 700, easing: Easing.inOut(Easing.ease) }),
-      -1,
-      true,
-    );
-  }, [opacidad]);
-
-  const animado = useAnimatedStyle(() => ({ opacity: opacidad.value }));
-  return <Animated.View style={[styles.punto, animado]} />;
 }
 
 /** 1-4 → "Q1".."Q4"; 5 → "PR"; 6 → "PR2"... */
@@ -273,19 +247,10 @@ const styles = StyleSheet.create({
     fontSize: 30,
     lineHeight: 34,
   },
-  estado: {
-    ...type.label,
-  },
   enVivo: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-  },
-  punto: {
-    width: 7,
-    height: 7,
-    borderRadius: radius.full,
-    backgroundColor: colors.live,
   },
   enVivoTexto: {
     ...type.label,
