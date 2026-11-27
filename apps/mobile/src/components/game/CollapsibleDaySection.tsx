@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
 import { GameCard } from '@/components/game/GameCard';
 import { formatShortDate } from '@/lib/format';
 import type { Game } from '@/types/domain';
-import { colors, fontSize, fontFamily, radius, spacing } from '@/constants/theme';
+import { colors, radius, spacing, type } from '@/constants/theme';
 
 type Props = {
   date: Date;
@@ -26,21 +25,14 @@ export function CollapsibleDaySection({
     <Animated.View style={styles.container} layout={LinearTransition.duration(250)}>
       <Pressable
         onPress={() => setExpanded(!expanded)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
         style={({ pressed }) => [styles.header, pressed && styles.headerPressed]}
       >
-        <View style={styles.headerLeft}>
-          <Text style={styles.dateLabel}>{formatShortDate(date)}</Text>
-          <Text style={styles.gameCount}>
-            {games.length} {games.length === 1 ? 'partido' : 'partidos'}
-          </Text>
-        </View>
-        <Animated.View
-          style={{
-            transform: [{ rotate: expanded ? '180deg' : '0deg' }],
-          }}
-        >
-          <Ionicons name="chevron-down" size={20} color={colors.textSecondary} />
-        </Animated.View>
+        <Text style={styles.dateLabel}>{formatShortDate(date)}</Text>
+        <Text style={styles.gameCount}>
+          {games.length} {games.length === 1 ? 'partido' : 'partidos'}
+        </Text>
       </Pressable>
 
       {expanded && (
@@ -49,8 +41,8 @@ export function CollapsibleDaySection({
           exiting={FadeOut.duration(150)}
           style={styles.gamesList}
         >
-          {games.map((g, i) => (
-            <GameCard key={g.id} game={g} index={i} probHome={probabilidades?.[g.id]} />
+          {games.map((g) => (
+            <GameCard key={g.id} game={g} probHome={probabilidades?.[g.id]} />
           ))}
         </Animated.View>
       )}
@@ -67,29 +59,20 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
+    minHeight: 48,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderCurve: 'continuous',
   },
   headerPressed: {
-    opacity: 0.7,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: spacing.sm,
+    backgroundColor: colors.surfaceLight,
   },
   dateLabel: {
-    color: colors.text,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displaySemibold,
-    textTransform: 'capitalize',
+    ...type.teamName,
   },
   gameCount: {
+    ...type.caption,
     color: colors.textMuted,
-    fontSize: fontSize.sm,
   },
   gamesList: {
     marginTop: spacing.sm,

@@ -1,9 +1,10 @@
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { PlayerAvatar } from '@/components/ui/PlayerAvatar';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { usePaddingInferior } from '@/hooks/useBottomInset';
-import { formatMinutes } from '@/lib/format';
+import { formatMinutosFila } from '@/lib/format';
 import type { LineaCuarto } from '@/lib/liveBoxScore';
 import { colors, fontFamily, fontSize, radius, spacing } from '@/constants/theme';
 import type { GameBoxScoreEntry } from '@/types/domain';
@@ -140,7 +141,7 @@ export function PlayerGameStats({
                 )}
                 {equipoAbbr && <Text style={styles.metaTexto}>{equipoAbbr}</Text>}
                 {jugo && (
-                  <Text style={styles.metaTexto}>· {formatMinutes(jugador.minutes)} min</Text>
+                  <Text style={styles.metaTexto}>· {formatMinutosFila(jugador)} min</Text>
                 )}
               </View>
             </View>
@@ -211,7 +212,7 @@ export function PlayerGameStats({
               )}
 
               <View style={styles.pie}>
-                <Suelto etiqueta="MIN" valor={formatMinutes(jugador.minutes)} />
+                <Suelto etiqueta="MIN" valor={formatMinutosFila(jugador)} />
                 <Suelto
                   etiqueta="+/-"
                   valor={jugador.plusMinus > 0 ? `+${jugador.plusMinus}` : `${jugador.plusMinus}`}
@@ -220,6 +221,18 @@ export function PlayerGameStats({
               </View>
             </ScrollView>
           )}
+
+          {/* Un toque en la tabla trae aquí; la ficha queda a un toque más */}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              onCerrar();
+              router.push({ pathname: '/player/[id]', params: { id: jugador.playerId } });
+            }}
+            style={({ pressed }) => [styles.verFicha, pressed && styles.verFichaPressed]}
+          >
+            <Text style={styles.verFichaTexto}>Ver ficha completa</Text>
+          </Pressable>
         </Pressable>
       </Pressable>
     </Modal>
@@ -238,7 +251,7 @@ function Suelto({ etiqueta, valor }: { etiqueta: string; valor: string }) {
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: colors.scrim,
     justifyContent: 'flex-end',
   },
   sheet: {
@@ -246,6 +259,21 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius.lg,
     borderTopRightRadius: radius.lg,
     maxHeight: '88%',
+  },
+  verFicha: {
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceLight,
+  },
+  verFichaPressed: { backgroundColor: colors.border },
+  verFichaTexto: {
+    fontFamily: fontFamily.semibold,
+    fontSize: 15,
+    color: colors.text,
   },
   handle: {
     alignSelf: 'center',
@@ -271,7 +299,7 @@ const styles = StyleSheet.create({
   nombre: {
     color: colors.text,
     fontSize: fontSize.md,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
   },
   cabeceraMeta: {
     flexDirection: 'row',
@@ -282,7 +310,7 @@ const styles = StyleSheet.create({
   metaTexto: {
     color: colors.textSecondary,
     fontSize: fontSize.xs,
-    fontFamily: fontFamily.displaySemibold,
+    fontFamily: fontFamily.semibold,
   },
   cuerpo: {
     paddingHorizontal: spacing.lg,
@@ -305,14 +333,12 @@ const styles = StyleSheet.create({
     width: ANCHO_ETIQUETA,
     color: colors.textMuted,
     fontSize: fontSize.xs,
-    fontFamily: fontFamily.displayBold,
-    letterSpacing: 0.5,
+    fontFamily: fontFamily.medium,
   },
   cabeceraCelda: {
     color: colors.textMuted,
     fontSize: fontSize.xs,
-    fontFamily: fontFamily.displayBold,
-    letterSpacing: 0.5,
+    fontFamily: fontFamily.medium,
     textAlign: 'center',
   },
   celda: {
@@ -326,10 +352,10 @@ const styles = StyleSheet.create({
   valor: {
     color: colors.text,
     fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
+    fontFamily: fontFamily.semibold,
   },
   valorTotal: {
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
   },
   pie: {
     flexDirection: 'row',
@@ -342,13 +368,12 @@ const styles = StyleSheet.create({
   sueltoValor: {
     color: colors.text,
     fontSize: fontSize.lg,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
   },
   sueltoEtiqueta: {
     color: colors.textMuted,
     fontSize: 10,
-    fontFamily: fontFamily.displayBold,
-    letterSpacing: 0.5,
+    fontFamily: fontFamily.medium,
   },
   nota: {
     color: colors.textMuted,

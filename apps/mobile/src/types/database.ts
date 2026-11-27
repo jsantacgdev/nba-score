@@ -385,6 +385,7 @@ export type Database = {
           points: number | null
           rebounds: number | null
           season: string | null
+          seconds_played: number | null
           steals: number | null
           turnovers: number | null
           updated_at: string | null
@@ -410,6 +411,7 @@ export type Database = {
           points?: number | null
           rebounds?: number | null
           season?: string | null
+          seconds_played?: number | null
           steals?: number | null
           turnovers?: number | null
           updated_at?: string | null
@@ -435,6 +437,7 @@ export type Database = {
           points?: number | null
           rebounds?: number | null
           season?: string | null
+          seconds_played?: number | null
           steals?: number | null
           turnovers?: number | null
           updated_at?: string | null

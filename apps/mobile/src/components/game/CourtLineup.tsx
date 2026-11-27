@@ -15,7 +15,8 @@ export type JugadorEnPista = {
 const HUECOS: { left: DimensionValue; top: DimensionValue }[] = [
   { left: '4%', top: '44%' },  // alero
   { left: '72%', top: '44%' }, // alero
-  { left: '38%', top: '62%' }, // pivot, el mas cerca del aro
+  // pivot, el mas cerca del aro; algo por encima para que sus puntos no pisen el aro
+  { left: '38%', top: '54%' },
   { left: '14%', top: '16%' }, // base
   { left: '62%', top: '16%' }, // base
 ];
@@ -126,8 +127,8 @@ const styles = StyleSheet.create({
   contenedor: {
     height: 300,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderCurve: 'continuous',
+    backgroundColor: colors.surface,
     overflow: 'hidden',
   },
   tocable: { alignItems: 'center' },
@@ -144,19 +145,19 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
   dorsal: {
+    fontFamily: fontFamily.medium,
+    fontSize: 12,
     color: colors.textMuted,
-    fontSize: 10,
-    fontFamily: fontFamily.semibold,
   },
   nombre: {
+    fontFamily: fontFamily.semibold,
+    fontSize: 13,
     color: colors.text,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.displaySemibold,
   },
   puntos: {
-    color: colors.primary,
-    fontSize: 10,
     fontFamily: fontFamily.semibold,
+    fontSize: 12,
+    color: colors.primary,
   },
   vacio: {
     padding: spacing.xl,

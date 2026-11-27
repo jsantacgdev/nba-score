@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { TeamLogo } from '@/components/ui/TeamLogo';
-import { colors, fontFamily, fontSize, radius, spacing } from '@/constants/theme';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { colors, fontFamily, radius, spacing, type } from '@/constants/theme';
 import type { GameTeamForm, Team, TeamForm } from '@/types/domain';
 
 const RACHA_MINIMA = 3;
@@ -21,13 +22,17 @@ export function ComoLlegan({ home, away, data, isLoading }: Props) {
 
   return (
     <View style={styles.seccion}>
-      <Text style={styles.titulo}>{data.previousSeason ? 'Así acabaron' : 'Cómo llegan'}</Text>
+      <SectionHeader
+        title={data.previousSeason ? 'Así acabaron' : 'Cómo llegan'}
+        style={styles.cabeceraSeccion}
+      />
       <Text style={styles.caption}>Temporada {data.season}</Text>
 
       <View style={styles.card}>
-        <Columna team={home} forma={data.home} donde="casa" />
-        <View style={styles.separador} />
+        {/* Visitante a la izquierda, como en el marcador */}
         <Columna team={away} forma={data.away} donde="fuera" />
+        <View style={styles.separador} />
+        <Columna team={home} forma={data.home} donde="casa" />
       </View>
     </View>
   );
@@ -57,7 +62,7 @@ function Columna({
   return (
     <View style={styles.columna}>
       <View style={styles.cabecera}>
-        <TeamLogo logoUrl={team.logoUrl} abbreviation={team.abbreviation} size={22} />
+        <TeamLogo logoUrl={team.logoUrl} abbreviation={team.abbreviation} size={24} />
         <Text style={styles.abbr}>{team.abbreviation}</Text>
       </View>
 
@@ -72,7 +77,12 @@ function Columna({
       )}
 
       {forma.lastResults.length > 0 && (
-        <View style={styles.tira}>
+        <View
+          style={styles.tira}
+          accessibilityLabel={`Últimos resultados: ${forma.lastResults
+            .map((r) => (r === 'W' ? 'victoria' : 'derrota'))
+            .join(', ')}`}
+        >
           {forma.lastResults.map((resultado, i) => (
             <View
               key={i}
@@ -91,11 +101,10 @@ function Columna({
         </View>
       )}
 
-      {racha && (
-        <Text style={[styles.racha, forma.streak > 0 ? styles.rachaBuena : styles.rachaMala]}>
-          {racha}
-        </Text>
-      )}
+      {/* La línea existe aunque no haya racha: así las dos columnas quedan alineadas */}
+      <Text style={[styles.racha, forma.streak > 0 ? styles.rachaBuena : styles.rachaMala]}>
+        {racha ?? ' '}
+      </Text>
 
       <View style={styles.datos}>
         <Dato label={split.label} valor={`${split.wins}-${split.losses}`} />
@@ -116,31 +125,25 @@ function Dato({ label, valor }: { label: string; valor: string }) {
 }
 
 const styles = StyleSheet.create({
-  seccion: { marginBottom: spacing.lg },
-  titulo: {
-    color: colors.text,
-    fontSize: fontSize.lg,
-    fontFamily: fontFamily.displayBold,
-    marginBottom: 2,
-  },
+  seccion: { marginBottom: spacing.xl },
+  cabeceraSeccion: { marginBottom: 2 },
   caption: {
+    ...type.caption,
+    fontSize: 12,
     color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.regular,
-    marginBottom: spacing.sm,
+    marginBottom: spacing.md,
   },
   card: {
     flexDirection: 'row',
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
+    borderCurve: 'continuous',
+    padding: spacing.lg,
   },
   separador: {
-    width: 1,
+    width: StyleSheet.hairlineWidth,
     backgroundColor: colors.border,
-    marginHorizontal: spacing.sm,
+    marginHorizontal: spacing.md,
   },
   columna: {
     flex: 1,
@@ -153,20 +156,17 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   abbr: {
-    color: colors.text,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displayBold,
-    letterSpacing: 0.5,
+    ...type.teamName,
   },
   balance: {
-    color: colors.text,
-    fontSize: fontSize.xxl,
-    fontFamily: fontFamily.displayBold,
+    ...type.stat,
+    fontFamily: fontFamily.bold,
+    fontSize: 26,
+    lineHeight: 32,
   },
   puesto: {
-    color: colors.textSecondary,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.displaySemibold,
+    ...type.label,
+    fontSize: 13,
   },
   tira: {
     flexDirection: 'row',
@@ -174,23 +174,23 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   chip: {
-    width: 18,
-    height: 18,
-    borderRadius: radius.sm,
+    width: 20,
+    height: 20,
+    borderRadius: 4,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipGanado: { backgroundColor: 'rgba(93, 171, 133, 0.22)' },
-  chipPerdido: { backgroundColor: 'rgba(209, 100, 100, 0.18)' },
+  chipGanado: { backgroundColor: colors.successTint },
+  chipPerdido: { backgroundColor: colors.dangerTint },
   chipTexto: {
-    fontSize: 10,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.semibold,
+    fontSize: 11,
   },
   chipTextoGanado: { color: colors.success },
   chipTextoPerdido: { color: colors.danger },
   racha: {
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.displaySemibold,
+    ...type.label,
+    fontSize: 12,
     textAlign: 'center',
   },
   rachaBuena: { color: colors.success },
@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
   datos: {
     alignSelf: 'stretch',
     marginTop: spacing.sm,
-    gap: 2,
+    gap: spacing.xs,
   },
   dato: {
     flexDirection: 'row',
@@ -206,13 +206,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   datoLabel: {
+    ...type.caption,
     color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.regular,
   },
   datoValor: {
-    color: colors.textSecondary,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.displaySemibold,
+    ...type.stat,
+    fontSize: 14,
   },
 });

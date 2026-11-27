@@ -563,6 +563,31 @@ def _minutos_cdn(valor) -> float:
     return round(float(encontrado.group(1)) + float(encontrado.group(2)) / 60, 1)
 
 
+def _segundos_cdn(valor) -> int | None:
+    """"PT31M29.00S" -> 1889. La columna minutes (numeric 4,1) los pierde."""
+    encontrado = re.search(r"PT(\d+)M([\d.]+)S", str(valor or ""))
+    if not encontrado:
+        return None
+    return int(encontrado.group(1)) * 60 + round(float(encontrado.group(2)))
+
+
+def get_seconds_played_cdn(game_id: str) -> dict[str, int]:
+    """Segundos jugados por cada jugador que salió a pista, por player_id."""
+    partido = _partido_cdn(game_id)
+    if not partido:
+        return {}
+
+    segundos: dict[str, int] = {}
+    for lado in ("homeTeam", "awayTeam"):
+        for jugador in (partido.get(lado) or {}).get("players") or []:
+            if jugador.get("played") != "1":
+                continue
+            valor = _segundos_cdn((jugador.get("statistics") or {}).get("minutes"))
+            if valor is not None:
+                segundos[_id(jugador.get("personId"))] = valor
+    return segundos
+
+
 def get_box_score_cdn(game_id: str) -> list[dict]:
     partido = _partido_cdn(game_id)
     if not partido:
@@ -586,6 +611,7 @@ def get_box_score_cdn(game_id: str) -> list[dict]:
                     "player_id": _id(jugador.get("personId")),
                     "game_id": str(game_id),
                     "minutes": _minutos_cdn(s.get("minutes")),
+                    "seconds_played": _segundos_cdn(s.get("minutes")),
                     "points": _entero("points"),
                     "rebounds": _entero("reboundsTotal"),
                     "assists": _entero("assists"),
@@ -696,11 +722,13 @@ def get_box_score(game_id: str) -> list[dict]:
     entries = []
     for _, row in df.iterrows():
         crudo = str(row.get("minutes") or "").strip()
+        segundos = None
         if not crudo or crudo in ("nan", "None"):
             minutes = 0.0
         elif ":" in crudo:
             mm, _, ss = crudo.partition(":")
             minutes = float(mm) + float(ss) / 60
+            segundos = int(float(mm)) * 60 + round(float(ss))
         else:
             minutes = float(crudo)
 
@@ -712,6 +740,7 @@ def get_box_score(game_id: str) -> list[dict]:
             "player_id": _id(row["personId"]),
             "game_id": str(game_id),
             "minutes": round(minutes, 1),
+            "seconds_played": segundos,
             "points": _int("points"),
             "rebounds": _int("reboundsTotal"),
             "assists": _int("assists"),

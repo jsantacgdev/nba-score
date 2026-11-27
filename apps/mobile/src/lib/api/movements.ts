@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { sinRepetidos } from './duplicados';
 import type {
   DealEntry,
   PlayerInjury,
@@ -12,7 +13,12 @@ export async function fetchPlayerMovements(playerId: string): Promise<PlayerMove
   });
   if (error) throw error;
 
-  return (data ?? []).map((row) => ({
+  // Un jugador aparece una sola vez en cada operación
+  const filas = sinRepetidos(data ?? [], (row) =>
+    row.deal_id ? `${row.deal_id}|${row.transaction_type}` : null,
+  );
+
+  return filas.map((row) => ({
     id: row.id,
     dealId: row.deal_id ?? undefined,
     type: row.transaction_type,
@@ -41,7 +47,15 @@ export async function fetchTeamMovements(teamId: string): Promise<TeamMovement[]
   });
   if (error) throw error;
 
-  return (data ?? []).map((row) => ({
+  // Una pieza por jugador y sentido; las elecciones de draft no tienen
+  // jugador y se distinguen por su texto
+  const filas = sinRepetidos(data ?? [], (row) =>
+    row.deal_id
+      ? `${row.deal_id}|${row.player_id ?? row.description}|${row.direction}`
+      : null,
+  );
+
+  return filas.map((row) => ({
     id: row.id,
     dealId: row.deal_id ?? undefined,
     type: row.transaction_type,
@@ -67,7 +81,11 @@ export async function fetchDealDetail(dealId: string): Promise<DealEntry[]> {
   });
   if (error) throw error;
 
-  return (data ?? []).map((row) => ({
+  const filas = sinRepetidos(data ?? [], (row) =>
+    row.player_id ? `${row.player_id}|${row.to_team_id}` : null,
+  );
+
+  return filas.map((row) => ({
     id: row.id,
     date: new Date(row.transaction_date),
     description: row.description,
