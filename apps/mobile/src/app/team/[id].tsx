@@ -161,7 +161,7 @@ export default function TeamDetailScreen() {
         <FlatList
           style={styles.container}
           data={[]}
-          renderItem={null}
+          renderItem={() => null}
           contentContainerStyle={[styles.listContent, paddingInferior]}
           refreshControl={
             <RefreshControl
