@@ -1,9 +1,11 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { Trophy } from '@/components/ui/Trophy';
-import { formatShortDate, formatTime } from '@/lib/format';
-import { colors, fontFamily, fontSize, radius, spacing } from '@/constants/theme';
+import { PuntoVivo } from '@/components/ui/PuntoVivo';
+import { formatDayMonth, formatTime } from '@/lib/format';
+import { colors, fontFamily, spacing, type } from '@/constants/theme';
 import type { Game } from '@/types/domain';
 
 const ROUNDS: Record<number, string> = {
@@ -19,184 +21,150 @@ function roundLabel(game: Game): string | null {
   return game.playoffRound ? (ROUNDS[game.playoffRound] ?? 'Playoffs') : 'Playoffs';
 }
 
-export function CompactGameRow({ game }: { game: Game }) {
+/**
+ * Un partido visto desde un equipo: "@ MIA · D 113-123". El equipo propio
+ * ya se sabe por la pantalla, así que la fila solo nombra al rival.
+ */
+export function CompactGameRow({ game, equipoId }: { game: Game; equipoId: string }) {
   const isFinal = game.status === 'final';
   const isLive = game.status === 'live';
   const jugado = isFinal || isLive;
 
-  const ganaLocal = game.scoreHome > game.scoreAway;
-  const ganaVisitante = game.scoreAway > game.scoreHome;
-
-  const hora = formatTime(game.startsAt);
+  const esLocal = game.homeTeam.id === equipoId;
+  const rival = esLocal ? game.awayTeam : game.homeTeam;
+  const propios = esLocal ? game.scoreHome : game.scoreAway;
+  const ajenos = esLocal ? game.scoreAway : game.scoreHome;
+  const gano = propios > ajenos;
 
   const ronda = roundLabel(game);
   const serie = game.seriesWins;
-  const campeonEsLocal = game.titleDecider && ganaLocal;
-  const campeonEsVisitante = game.titleDecider && ganaVisitante;
+  const serieTexto = serie
+    ? `${esLocal ? serie.home : serie.away}-${esLocal ? serie.away : serie.home}`
+    : null;
+  const campeon = !!game.titleDecider && isFinal && gano;
 
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/game/[id]', params: { id: game.id } })}
+      accessibilityRole="button"
+      accessibilityLabel={`${formatDayMonth(game.startsAt)}, ${esLocal ? 'contra' : 'en casa de'} ${rival.name}${
+        jugado ? `, ${propios} a ${ajenos}` : ''
+      }`}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
-      <View style={styles.dateLine}>
-        <Text style={styles.date}>{formatShortDate(game.startsAt)}</Text>
-        {isLive && <Text style={styles.live}>EN VIVO</Text>}
-      </View>
+      <Text style={styles.date}>{formatDayMonth(game.startsAt)}</Text>
 
-      <View style={styles.teams}>
-        <View style={styles.side}>
-          <TeamLogo
-            logoUrl={game.homeTeam.logoUrl}
-            abbreviation={game.homeTeam.abbreviation}
-            size={22}
-          />
-          <Text
-            style={[styles.name, jugado && ganaLocal && styles.winner]}
-            numberOfLines={1}
-          >
-            {game.homeTeam.name}
+      <View style={styles.rivalCelda}>
+        {/* Casa o avión: dónde se juega, sin la convención americana de vs/@ */}
+        <Ionicons
+          name={esLocal ? 'home' : 'airplane'}
+          size={20}
+          color={colors.textMuted}
+          style={styles.donde}
+          accessibilityLabel={esLocal ? 'En casa' : 'Fuera'}
+        />
+        <TeamLogo logoUrl={rival.logoUrl} abbreviation={rival.abbreviation} size={28} />
+        <View style={styles.rivalTextos}>
+          <Text style={styles.rivalNombre} numberOfLines={1}>
+            {rival.name}
           </Text>
-          <Text style={styles.rol}>LOCAL</Text>
-          {campeonEsLocal && (
-            <Trophy award="champion" season="" size={18} interactive={false} />
+          {ronda && (
+            <Text style={styles.ronda} numberOfLines={1}>
+              {ronda}
+              {serieTexto ? ` · ${serieTexto}` : ''}
+            </Text>
           )}
         </View>
+        {campeon && <Trophy award="champion" season="" size={18} interactive={false} />}
+      </View>
 
-        {jugado ? (
-          <View style={styles.score}>
-            <Text style={[styles.scoreText, ganaLocal && styles.winner]}>
-              {game.scoreHome}
+      <View style={styles.resultado}>
+        {isLive ? (
+          <>
+            <PuntoVivo size={6} />
+            <Text style={styles.marcador}>
+              {propios}-{ajenos}
             </Text>
-            <Text style={styles.dash}>-</Text>
-            <Text style={[styles.scoreText, ganaVisitante && styles.winner]}>
-              {game.scoreAway}
+          </>
+        ) : isFinal ? (
+          <>
+            <Text style={[styles.letra, gano ? styles.victoria : styles.derrota]}>
+              {gano ? 'V' : 'D'}
             </Text>
-          </View>
+            <Text style={styles.marcador}>
+              {propios}-{ajenos}
+            </Text>
+          </>
         ) : (
-          <Text style={styles.time}>{hora}</Text>
+          <Text style={styles.hora}>{formatTime(game.startsAt)}</Text>
         )}
-
-        <View style={[styles.side, styles.sideRight]}>
-          {campeonEsVisitante && (
-            <Trophy award="champion" season="" size={18} interactive={false} />
-          )}
-          <Text style={styles.rol}>VIS.</Text>
-          <Text
-            style={[styles.name, styles.nameRight, jugado && ganaVisitante && styles.winner]}
-            numberOfLines={1}
-          >
-            {game.awayTeam.name}
-          </Text>
-          <TeamLogo
-            logoUrl={game.awayTeam.logoUrl}
-            abbreviation={game.awayTeam.abbreviation}
-            size={22}
-          />
-        </View>
       </View>
-
-      {ronda && (
-        <View style={styles.seriesLine}>
-          <Text style={styles.series}>
-            {ronda}
-            {serie ? `  ·  ${serie.home}-${serie.away}` : ''}
-          </Text>
-        </View>
-      )}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   row: {
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    borderBottomWidth: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 56,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
   rowPressed: {
     backgroundColor: colors.surface,
   },
-  dateLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: 2,
-  },
   date: {
+    ...type.caption,
+    width: 44,
+    fontFamily: fontFamily.regular,
     color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.medium,
+    fontVariant: ['tabular-nums'],
   },
-  live: {
-    color: colors.danger,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.displayBold,
-  },
-  teams: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  side: {
+  rivalCelda: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.md,
   },
-  sideRight: {
-    justifyContent: 'flex-end',
-  },
-  name: {
-    flexShrink: 1,
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.semibold,
-  },
-  nameRight: {
-    textAlign: 'right',
-  },
-  rol: {
-    color: colors.textMuted,
-    fontSize: 9,
-    fontFamily: fontFamily.displayBold,
-    letterSpacing: 0.5,
-  },
-  winner: {
-    color: colors.text,
-    fontFamily: fontFamily.displayBold,
-  },
-  score: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingHorizontal: spacing.sm,
-  },
-  scoreText: {
-    color: colors.textSecondary,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displaySemibold,
-    minWidth: 28,
+  donde: {
+    width: 26,
     textAlign: 'center',
   },
-  dash: {
-    color: colors.textMuted,
-    fontSize: fontSize.sm,
+  rivalTextos: { flexShrink: 1 },
+  rivalNombre: {
+    ...type.teamName,
+    fontSize: 16,
   },
-  seriesLine: {
+  ronda: {
+    ...type.caption,
+    fontSize: 12,
+    fontFamily: fontFamily.regular,
+    color: colors.textMuted,
+  },
+  resultado: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 2,
+    justifyContent: 'flex-end',
+    gap: 6,
+    minWidth: 86,
   },
-  series: {
-    color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold,
+  letra: {
+    width: 12,
+    fontSize: 13,
+    fontFamily: fontFamily.bold,
   },
-  time: {
+  victoria: { color: colors.success },
+  derrota: { color: colors.danger },
+  marcador: {
+    ...type.stat,
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
     color: colors.textSecondary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.semibold,
-    paddingHorizontal: spacing.sm,
+  },
+  hora: {
+    ...type.stat,
+    fontSize: 14,
   },
 });

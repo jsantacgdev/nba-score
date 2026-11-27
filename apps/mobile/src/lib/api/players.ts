@@ -101,7 +101,9 @@ function mapGameLog(row: GameLogRow, fallbackDate?: string | null): PlayerGameLo
     isHome: row.is_home ?? undefined,
     opponentAbbreviation: row.opponent_abbreviation ?? undefined,
     winLoss: (row.win_loss as 'W' | 'L') ?? undefined,
-    minutes: row.minutes ?? 0,
+    // Con los segundos exactos, los minutos salen de ellos y no del redondeo
+    minutes: row.seconds_played != null ? row.seconds_played / 60 : (row.minutes ?? 0),
+    seconds: row.seconds_played ?? undefined,
     points: row.points ?? 0,
     rebounds: row.rebounds ?? 0,
     assists: row.assists ?? 0,

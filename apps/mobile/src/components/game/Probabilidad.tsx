@@ -1,6 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { TeamLogo } from '@/components/ui/TeamLogo';
-import { colors, fontFamily, fontSize, radius, spacing } from '@/constants/theme';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { colors, fontFamily, radius, spacing, type } from '@/constants/theme';
+import { coloresEnfrentados } from '@/constants/teamColors';
 import type { ModelRecord, Team, WinProbability } from '@/types/domain';
 
 type Props = {
@@ -36,6 +38,7 @@ export function Probabilidad({ home, away, data, record, isLoading }: Props) {
   const probLocal = data.probHome;
   const probVisitante = 1 - probLocal;
   const favorito = probLocal >= 0.5 ? home : away;
+  const color = coloresEnfrentados(away.abbreviation, home.abbreviation);
   const sinJugar = data.gamesHome === 0 && data.gamesAway === 0;
   const pretemporada = data.seasonType === 'preseason';
   const acierto =
@@ -48,57 +51,82 @@ export function Probabilidad({ home, away, data, record, isLoading }: Props) {
     ? 'Pretemporada: el nivel sale de la temporada pasada y los titulares jugarán poco'
     : sinJugar
       ? 'La temporada no ha empezado: el nivel sale de la anterior'
-      : `Temporada ${data.season}, con ${data.gamesHome} y ${data.gamesAway} partidos jugados`;
+      : `Temporada ${data.season}, con ${data.gamesAway} y ${data.gamesHome} partidos jugados`;
+
+  // Los factores vienen del lado del local: positivo le favorece, negativo
+  // favorece al visitante. Cada signo se pinta con el color de su equipo.
+  const colorFactor = (valor: number) => {
+    const redondeado = Number(valor.toFixed(1));
+    return redondeado > 0 ? color.local : redondeado < 0 ? color.visitante : undefined;
+  };
 
   return (
     <View style={styles.seccion}>
-      <Text style={styles.titulo}>Probabilidad de victoria</Text>
+      <SectionHeader title="Probabilidad de victoria" style={styles.cabeceraSeccion} />
       <Text style={styles.caption}>{caption}</Text>
 
       <View style={styles.card}>
+        {/* Visitante a la izquierda, como en el marcador */}
         <View style={styles.cabecera}>
           <View style={styles.lado}>
-            <TeamLogo logoUrl={home.logoUrl} abbreviation={home.abbreviation} size={26} />
-            <Text style={styles.abbr}>{home.abbreviation}</Text>
+            <TeamLogo logoUrl={away.logoUrl} abbreviation={away.abbreviation} size={28} />
+            <Text style={styles.abbr}>{away.abbreviation}</Text>
           </View>
           <View style={[styles.lado, styles.ladoDerecha]}>
-            <Text style={styles.abbr}>{away.abbreviation}</Text>
-            <TeamLogo logoUrl={away.logoUrl} abbreviation={away.abbreviation} size={26} />
+            <Text style={styles.abbr}>{home.abbreviation}</Text>
+            <TeamLogo logoUrl={home.logoUrl} abbreviation={home.abbreviation} size={28} />
           </View>
         </View>
 
         <View style={styles.porcentajes}>
-          <Text style={[styles.porcentaje, probLocal >= 0.5 && styles.porcentajeFavorito]}>
-            {porcentaje(probLocal)}
-          </Text>
           <Text style={[styles.porcentaje, probLocal < 0.5 && styles.porcentajeFavorito]}>
             {porcentaje(probVisitante)}
+          </Text>
+          <Text style={[styles.porcentaje, probLocal >= 0.5 && styles.porcentajeFavorito]}>
+            {porcentaje(probLocal)}
           </Text>
         </View>
 
         <View style={styles.barra}>
-          <View style={[styles.barraLocal, { flex: Math.round(probLocal * 1000) }]} />
-          <View style={[styles.barraVisitante, { flex: Math.round(probVisitante * 1000) }]} />
+          <View
+            style={[
+              styles.barraTramo,
+              { flex: Math.round(probVisitante * 1000), backgroundColor: color.visitante },
+            ]}
+          />
+          <View
+            style={[
+              styles.barraTramo,
+              { flex: Math.round(probLocal * 1000), backgroundColor: color.local },
+            ]}
+          />
         </View>
 
         <View style={styles.factores}>
           <Factor
             label="Nivel de equipo"
-            detalle={`${conSigno(data.ratingHome)} vs ${conSigno(data.ratingAway)}`}
+            detalle={`${conSigno(data.ratingAway)} vs ${conSigno(data.ratingHome)}`}
             valor={data.ratingHome - data.ratingAway}
+            color={colorFactor(data.ratingHome - data.ratingAway)}
           />
-          <Factor label="Ventaja de campo" valor={data.homeAdvantage} />
+          <Factor
+            label="Ventaja de campo"
+            valor={data.homeAdvantage}
+            color={colorFactor(data.homeAdvantage)}
+          />
           {!sinJugar && (
             <Factor
               label="Descanso"
-              detalle={`${dias(data.restDaysHome)} vs ${dias(data.restDaysAway)}`}
+              detalle={`${dias(data.restDaysAway)} vs ${dias(data.restDaysHome)}`}
               valor={data.restEffect}
+              color={colorFactor(data.restEffect)}
             />
           )}
           <Factor
             label="Bajas"
-            detalle={`${data.injuriesHome} vs ${data.injuriesAway}`}
+            detalle={`${data.injuriesAway} vs ${data.injuriesHome}`}
             valor={data.injuryAdjustment}
+            color={colorFactor(data.injuryAdjustment)}
           />
 
           <View style={styles.separador} />
@@ -107,6 +135,7 @@ export function Probabilidad({ home, away, data, record, isLoading }: Props) {
             label="Margen esperado"
             detalle={favorito.abbreviation}
             valor={data.expectedMargin}
+            color={colorFactor(data.expectedMargin)}
             destacado
           />
         </View>
@@ -121,15 +150,15 @@ function Factor({
   label,
   detalle,
   valor,
+  color,
   destacado = false,
 }: {
   label: string;
   detalle?: string;
   valor: number;
+  color?: string;
   destacado?: boolean;
 }) {
-  const redondeado = Number(valor.toFixed(1));
-
   return (
     <View style={styles.factor}>
       <Text style={[styles.factorLabel, destacado && styles.factorLabelDestacado]}>{label}</Text>
@@ -138,8 +167,7 @@ function Factor({
         style={[
           styles.factorValor,
           destacado && styles.factorValorDestacado,
-          redondeado > 0 && styles.factorLocal,
-          redondeado < 0 && styles.factorVisitante,
+          color ? { color } : null,
         ]}
       >
         {conSigno(valor)}
@@ -149,25 +177,19 @@ function Factor({
 }
 
 const styles = StyleSheet.create({
-  seccion: { marginBottom: spacing.lg },
-  titulo: {
-    color: colors.text,
-    fontSize: fontSize.lg,
-    fontFamily: fontFamily.displayBold,
-    marginBottom: 2,
-  },
+  seccion: { marginBottom: spacing.xl },
+  cabeceraSeccion: { marginBottom: 2 },
   caption: {
+    ...type.caption,
+    fontSize: 12,
     color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.regular,
-    marginBottom: spacing.sm,
+    marginBottom: spacing.md,
   },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
+    borderCurve: 'continuous',
+    padding: spacing.lg,
   },
   cabecera: {
     flexDirection: 'row',
@@ -177,14 +199,11 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
   ladoDerecha: { justifyContent: 'flex-end' },
   abbr: {
-    color: colors.text,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displayBold,
-    letterSpacing: 0.5,
+    ...type.teamName,
   },
   porcentajes: {
     flexDirection: 'row',
@@ -192,24 +211,25 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   porcentaje: {
-    color: colors.textSecondary,
-    fontSize: fontSize.xxl,
-    fontFamily: fontFamily.displayBold,
+    ...type.stat,
+    fontFamily: fontFamily.bold,
+    fontSize: 28,
+    lineHeight: 34,
+    color: colors.textMuted,
   },
   porcentajeFavorito: { color: colors.text },
   barra: {
     flexDirection: 'row',
-    height: 8,
-    borderRadius: radius.sm,
-    overflow: 'hidden',
-    backgroundColor: colors.surfaceLight,
+    height: 10,
+    gap: 3,
     marginTop: spacing.sm,
   },
-  barraLocal: { backgroundColor: colors.primary },
-  barraVisitante: { backgroundColor: colors.secondary },
+  barraTramo: {
+    borderRadius: radius.full,
+  },
   factores: {
-    marginTop: spacing.md,
-    gap: 6,
+    marginTop: spacing.lg,
+    gap: spacing.sm,
   },
   factor: {
     flexDirection: 'row',
@@ -217,41 +237,38 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   factorLabel: {
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
+    ...type.caption,
     fontFamily: fontFamily.regular,
+    fontSize: 14,
   },
   factorLabelDestacado: {
+    fontFamily: fontFamily.semibold,
     color: colors.text,
-    fontFamily: fontFamily.displaySemibold,
   },
   factorDetalle: {
     flex: 1,
+    ...type.caption,
+    fontSize: 12,
     color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.regular,
   },
   factorValor: {
+    ...type.stat,
     marginLeft: 'auto',
     color: colors.textMuted,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
-    minWidth: 42,
+    minWidth: 46,
     textAlign: 'right',
   },
-  factorValorDestacado: { fontSize: fontSize.md },
-  factorLocal: { color: colors.primary },
-  factorVisitante: { color: colors.secondary },
+  factorValorDestacado: { fontFamily: fontFamily.bold, fontSize: 17 },
   separador: {
-    height: 1,
+    height: StyleSheet.hairlineWidth,
     backgroundColor: colors.border,
-    marginVertical: 2,
+    marginVertical: spacing.xs,
   },
   nota: {
+    ...type.caption,
+    fontSize: 12,
+    lineHeight: 16,
     color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.regular,
     marginTop: spacing.sm,
-    lineHeight: 15,
   },
 });

@@ -7,10 +7,12 @@ export function SearchButton() {
   return (
     <Pressable
       onPress={() => router.push('/search')}
+      accessibilityRole="button"
+      accessibilityLabel="Buscar"
       style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
       hitSlop={8}
     >
-      <Ionicons name="search" size={22} color={colors.text} />
+      <Ionicons name="search" size={20} color={colors.text} />
     </Pressable>
   );
 }
@@ -23,10 +25,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   buttonPressed: {
-    opacity: 0.6,
+    backgroundColor: colors.surfaceLight,
   },
 });

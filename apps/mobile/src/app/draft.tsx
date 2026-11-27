@@ -10,7 +10,8 @@ import { SeasonButton, SeasonPicker } from '@/components/ui/SeasonPicker';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useDraftClass, useDraftYears } from '@/hooks/useDraft';
-import { colors, fontFamily, fontSize, radius, spacing } from '@/constants/theme';
+import { colors, fontFamily, radius, spacing, type } from '@/constants/theme';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import type { DraftPick } from '@/types/domain';
 import { usePaddingInferior } from '@/hooks/useBottomInset';
 
@@ -55,17 +56,25 @@ export default function DraftScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.topBar}>
-        <Pressable onPress={() => router.back()} hitSlop={8} style={styles.close}>
-          <Ionicons name="close" size={26} color={colors.text} />
+        <Text style={styles.title} accessibilityRole="header">
+          Draft
+        </Text>
+        <Pressable
+          onPress={() => router.back()}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Cerrar"
+          style={({ pressed }) => [styles.close, pressed && styles.closePressed]}
+        >
+          <Ionicons name="close" size={22} color={colors.text} />
         </Pressable>
-        <Text style={styles.title}>Draft</Text>
-        <View style={styles.close} />
       </View>
 
       <View style={styles.yearRow}>
         <SeasonButton
           season={activeYear ? String(activeYear) : undefined}
           onPress={() => setPickerOpen(true)}
+          prefijo="Draft de"
         />
       </View>
 
@@ -89,10 +98,11 @@ export default function DraftScreen() {
         contentContainerStyle={[styles.listContent, paddingInferior]}
         renderItem={({ item }) =>
           item.kind === 'header' ? (
-            <View style={styles.roundHeader}>
-              <Text style={styles.roundTitle}>{roundTitle(item.round)}</Text>
-              <Text style={styles.roundCount}>{item.count}</Text>
-            </View>
+            <SectionHeader
+              title={roundTitle(item.round)}
+              count={item.count}
+              style={styles.roundHeader}
+            />
           ) : (
             <PickRow pick={item.pick} />
           )
@@ -131,6 +141,7 @@ function PickRow({ pick }: { pick: DraftPick }) {
       onPress={() =>
         router.push({ pathname: '/player/[id]', params: { id: pick.playerId } })
       }
+      accessibilityRole={abrible ? 'button' : undefined}
       style={({ pressed }) => [styles.row, pressed && abrible && styles.rowPressed]}
     >
       <Text style={styles.pickNumber}>
@@ -174,57 +185,47 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
   },
-  close: { width: 32 },
+  // Cerrar a la derecha, donde se cierra una hoja; el título a la izquierda
+  close: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.full,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closePressed: { backgroundColor: colors.surfaceLight },
   title: {
-    color: colors.text,
-    fontSize: fontSize.xl,
-    fontFamily: fontFamily.displayBold,
+    ...type.screenTitle,
   },
   yearRow: {
     flexDirection: 'row',
-    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
   },
-  listContent: { paddingHorizontal: spacing.md, paddingBottom: spacing.xl },
+  listContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
   roundHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
     marginTop: spacing.lg,
-    marginBottom: spacing.sm,
-    paddingBottom: spacing.xs,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  roundTitle: {
-    color: colors.primary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displayBold,
-    letterSpacing: 0.5,
-  },
-  roundCount: {
-    color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold,
+    marginBottom: spacing.xs,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
+    minHeight: 60,
     paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
   rowPressed: { backgroundColor: colors.surface },
   pickNumber: {
-    width: 32,
+    ...type.stat,
+    width: 28,
     textAlign: 'center',
-    color: colors.textSecondary,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displayBold,
+    color: colors.textMuted,
   },
   info: { flex: 1 },
   nameRow: {
@@ -233,15 +234,14 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   name: {
-    color: colors.text,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displaySemibold,
+    ...type.teamName,
+    fontSize: 16,
   },
   nameMuted: { color: colors.textMuted },
   org: {
-    color: colors.textMuted,
-    fontSize: fontSize.xs,
+    ...type.caption,
     fontFamily: fontFamily.regular,
+    color: colors.textMuted,
     marginTop: 1,
   },
 });

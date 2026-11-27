@@ -5,13 +5,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { LoadingState } from '@/components/ui/LoadingState';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import { formatDateDMY } from '@/lib/format';
-import { colors, fontFamily, fontSize, radius, spacing } from '@/constants/theme';
+import { colors, fontFamily, radius, spacing, type } from '@/constants/theme';
+import { coloresEnfrentados } from '@/constants/teamColors';
 import type { HeadToHead as Historial, HeadToHeadGame, Team } from '@/types/domain';
 
 const PASO = 10;
 
 type Props = {
+  /** Local y visitante del partido que se está viendo, no de cada precedente. */
   home: Team;
   away: Team;
   data?: Historial;
@@ -24,6 +27,10 @@ function etiquetaFase(seasonType: string): string | null {
   return null;
 }
 
+/**
+ * Historial entre los dos equipos. Como en el marcador, el visitante del
+ * partido actual va siempre a la izquierda y el local a la derecha.
+ */
 export function HeadToHead({ home, away, data, isLoading }: Props) {
   const [mostrados, setMostrados] = useState(PASO);
 
@@ -45,6 +52,7 @@ export function HeadToHead({ home, away, data, isLoading }: Props) {
   const historial = data;
   const total = historial.games.length;
   const visibles = historial.games.slice(0, mostrados);
+  const color = coloresEnfrentados(away.abbreviation, home.abbreviation);
 
   const grupos: { season: string; games: HeadToHeadGame[] }[] = [];
   for (const game of visibles) {
@@ -53,43 +61,54 @@ export function HeadToHead({ home, away, data, isLoading }: Props) {
     else grupos.push({ season: game.season, games: [game] });
   }
 
+  /** Balance de la temporada, visitante primero: "2-1". */
   function balanceDe(season: string): string {
     const delAno = historial.games.filter((g) => g.season === season);
-    const local = delAno.filter((g) => g.winnerTeamId === home.id).length;
-    return `${local}-${delAno.length - local}`;
+    const visitante = delAno.filter((g) => g.winnerTeamId === away.id).length;
+    return `${visitante}-${delAno.length - visitante}`;
   }
 
-  const ganaLocal = historial.home.wins > historial.away.wins;
   const ganaVisitante = historial.away.wins > historial.home.wins;
+  const ganaLocal = historial.home.wins > historial.away.wins;
 
   return (
     <View style={styles.container}>
       <View style={styles.balanceCard}>
         <View style={styles.balanceRow}>
           <View style={styles.balanceTeam}>
-            <TeamLogo logoUrl={home.logoUrl} abbreviation={home.abbreviation} size={36} />
-            <Text style={styles.balanceAbbr}>{home.abbreviation}</Text>
+            <TeamLogo logoUrl={away.logoUrl} abbreviation={away.abbreviation} size={36} />
+            <Text style={styles.balanceAbbr}>{away.abbreviation}</Text>
           </View>
 
-          <View style={styles.balanceMarcador}>
-            <Text style={[styles.balanceWins, ganaLocal && styles.balanceWinsMejor]}>
-              {historial.home.wins}
-            </Text>
-            <Text style={styles.balanceSeparador}>-</Text>
+          <View
+            style={styles.balanceMarcador}
+            accessibilityLabel={`${away.name} ${historial.away.wins} victorias, ${home.name} ${historial.home.wins}`}
+          >
             <Text style={[styles.balanceWins, ganaVisitante && styles.balanceWinsMejor]}>
               {historial.away.wins}
+            </Text>
+            <Text style={styles.balanceSeparador}>–</Text>
+            <Text style={[styles.balanceWins, ganaLocal && styles.balanceWinsMejor]}>
+              {historial.home.wins}
             </Text>
           </View>
 
           <View style={[styles.balanceTeam, styles.balanceTeamDerecha]}>
-            <Text style={styles.balanceAbbr}>{away.abbreviation}</Text>
-            <TeamLogo logoUrl={away.logoUrl} abbreviation={away.abbreviation} size={36} />
+            <Text style={styles.balanceAbbr}>{home.abbreviation}</Text>
+            <TeamLogo logoUrl={home.logoUrl} abbreviation={home.abbreviation} size={36} />
           </View>
         </View>
 
         <View style={styles.barraBalance}>
-          <View style={[styles.barraLocal, { flex: historial.home.wins }]} />
-          <View style={[styles.barraVisitante, { flex: historial.away.wins }]} />
+          <View
+            style={[
+              styles.barraTramo,
+              { flex: historial.away.wins, backgroundColor: color.visitante },
+            ]}
+          />
+          <View
+            style={[styles.barraTramo, { flex: historial.home.wins, backgroundColor: color.local }]}
+          />
         </View>
 
         <Text style={styles.balanceCaption}>
@@ -102,23 +121,26 @@ export function HeadToHead({ home, away, data, isLoading }: Props) {
 
       <Comparativa
         label="Victorias en casa"
-        izquierda={historial.home.winsAtHome}
-        derecha={historial.away.winsAtHome}
+        izquierda={historial.away.winsAtHome}
+        derecha={historial.home.winsAtHome}
+        colores={color}
       />
       <Comparativa
         label="Puntos por partido"
-        izquierda={historial.home.pointsAvg}
-        derecha={historial.away.pointsAvg}
+        izquierda={historial.away.pointsAvg}
+        derecha={historial.home.pointsAvg}
+        colores={color}
         decimales={1}
       />
       <Comparativa
         label="Mayor victoria"
-        izquierda={historial.home.biggestWin?.margin ?? 0}
-        derecha={historial.away.biggestWin?.margin ?? 0}
+        izquierda={historial.away.biggestWin?.margin ?? 0}
+        derecha={historial.home.biggestWin?.margin ?? 0}
+        colores={color}
         prefijo="+"
       />
 
-      <Text style={styles.listaTitulo}>Enfrentamientos anteriores</Text>
+      <SectionHeader title="Enfrentamientos anteriores" style={styles.listaTitulo} />
 
       {grupos.map((grupo) => (
         <View key={grupo.season}>
@@ -136,10 +158,10 @@ export function HeadToHead({ home, away, data, isLoading }: Props) {
       {mostrados < total && (
         <Pressable
           onPress={() => setMostrados((n) => n + PASO)}
+          accessibilityRole="button"
           style={({ pressed }) => [styles.verMas, pressed && styles.verMasPressed]}
         >
           <Text style={styles.verMasTexto}>Ver más</Text>
-          <Ionicons name="chevron-down" size={14} color={colors.primary} />
         </Pressable>
       )}
     </View>
@@ -165,7 +187,7 @@ function Racha({
 
   return (
     <View style={styles.racha}>
-      <Ionicons name="flame" size={12} color={colors.primary} />
+      <Ionicons name="flame" size={13} color={colors.primary} />
       <Text style={styles.rachaTexto}>{texto}</Text>
     </View>
   );
@@ -175,12 +197,14 @@ function Comparativa({
   label,
   izquierda,
   derecha,
+  colores,
   decimales = 0,
   prefijo = '',
 }: {
   label: string;
   izquierda: number;
   derecha: number;
+  colores: { visitante: string; local: string };
   decimales?: number;
   prefijo?: string;
 }) {
@@ -217,10 +241,17 @@ function Comparativa({
 
       <View style={styles.barrasFila}>
         <View style={styles.barraHuecoIzquierda}>
-          <View style={[styles.barra, styles.barraLocal, { width: `${pctIzquierda}%` }]} />
+          <View
+            style={[
+              styles.barra,
+              { width: `${pctIzquierda}%`, backgroundColor: colores.visitante },
+            ]}
+          />
         </View>
         <View style={styles.barraHuecoDerecha}>
-          <View style={[styles.barra, styles.barraVisitante, { width: `${pctDerecha}%` }]} />
+          <View
+            style={[styles.barra, { width: `${pctDerecha}%`, backgroundColor: colores.local }]}
+          />
         </View>
       </View>
     </View>
@@ -236,15 +267,18 @@ function FilaEnfrentamiento({
   home: Team;
   away: Team;
 }) {
-  const localJugabaEnCasa = game.homeTeamId === home.id;
-  const puntosLocal = localJugabaEnCasa ? game.scoreHome : game.scoreAway;
-  const puntosVisitante = localJugabaEnCasa ? game.scoreAway : game.scoreHome;
-  const ganoLocal = game.winnerTeamId === home.id;
+  // Izquierda: el visitante del partido actual, jugara donde jugara entonces
+  const izquierdaEnCasa = game.homeTeamId === away.id;
+  const puntosIzquierda = izquierdaEnCasa ? game.scoreHome : game.scoreAway;
+  const puntosDerecha = izquierdaEnCasa ? game.scoreAway : game.scoreHome;
+  const ganoIzquierda = game.winnerTeamId === away.id;
   const fase = etiquetaFase(game.seasonType);
 
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/game/[id]', params: { id: game.id } })}
+      accessibilityRole="button"
+      accessibilityLabel={`${formatDateDMY(game.startsAt)}: ${away.abbreviation} ${puntosIzquierda}, ${home.abbreviation} ${puntosDerecha}`}
       style={({ pressed }) => [styles.fila, pressed && styles.filaPressed]}
     >
       <View style={styles.filaCabecera}>
@@ -254,29 +288,41 @@ function FilaEnfrentamiento({
 
       <View style={styles.filaMarcador}>
         <View style={styles.filaEquipo}>
-          <TeamLogo logoUrl={home.logoUrl} abbreviation={home.abbreviation} size={20} />
-          <Text style={[styles.filaAbbr, ganoLocal && styles.filaGanador]}>
-            {home.abbreviation}
+          <TeamLogo logoUrl={away.logoUrl} abbreviation={away.abbreviation} size={22} />
+          <Text style={[styles.filaAbbr, ganoIzquierda && styles.filaGanador]}>
+            {away.abbreviation}
           </Text>
-          {localJugabaEnCasa && <Ionicons name="home" size={10} color={colors.textMuted} />}
+          {izquierdaEnCasa && <Ionicons name="home" size={11} color={colors.textMuted} />}
         </View>
 
         <View style={styles.filaPuntos}>
-          <Text style={[styles.filaPuntosTexto, ganoLocal && styles.filaGanador]}>
-            {puntosLocal}
+          <Text
+            style={[
+              styles.filaPuntosTexto,
+              styles.filaPuntosIzquierda,
+              ganoIzquierda && styles.filaGanador,
+            ]}
+          >
+            {puntosIzquierda}
           </Text>
-          <Text style={styles.filaGuion}>-</Text>
-          <Text style={[styles.filaPuntosTexto, !ganoLocal && styles.filaGanador]}>
-            {puntosVisitante}
+          <Text style={styles.filaGuion}>–</Text>
+          <Text
+            style={[
+              styles.filaPuntosTexto,
+              styles.filaPuntosDerecha,
+              !ganoIzquierda && styles.filaGanador,
+            ]}
+          >
+            {puntosDerecha}
           </Text>
         </View>
 
         <View style={[styles.filaEquipo, styles.filaEquipoDerecha]}>
-          {!localJugabaEnCasa && <Ionicons name="home" size={10} color={colors.textMuted} />}
-          <Text style={[styles.filaAbbr, !ganoLocal && styles.filaGanador]}>
-            {away.abbreviation}
+          {!izquierdaEnCasa && <Ionicons name="home" size={11} color={colors.textMuted} />}
+          <Text style={[styles.filaAbbr, !ganoIzquierda && styles.filaGanador]}>
+            {home.abbreviation}
           </Text>
-          <TeamLogo logoUrl={away.logoUrl} abbreviation={away.abbreviation} size={20} />
+          <TeamLogo logoUrl={home.logoUrl} abbreviation={home.abbreviation} size={22} />
         </View>
       </View>
     </Pressable>
@@ -289,10 +335,9 @@ const styles = StyleSheet.create({
   balanceCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.md,
+    borderCurve: 'continuous',
+    padding: spacing.lg,
+    marginBottom: spacing.sm,
   },
   balanceRow: {
     flexDirection: 'row',
@@ -308,10 +353,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   balanceAbbr: {
-    color: colors.text,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displayBold,
-    letterSpacing: 0.5,
+    ...type.teamName,
   },
   balanceMarcador: {
     flexDirection: 'row',
@@ -320,32 +362,35 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   balanceWins: {
-    color: colors.textSecondary,
-    fontSize: fontSize.xxl,
-    fontFamily: fontFamily.displayBold,
-    minWidth: 32,
+    ...type.stat,
+    fontFamily: fontFamily.bold,
+    fontSize: 28,
+    lineHeight: 34,
+    color: colors.textMuted,
+    minWidth: 40,
     textAlign: 'center',
   },
   balanceWinsMejor: { color: colors.text },
   balanceSeparador: {
+    ...type.stat,
+    fontSize: 20,
     color: colors.textMuted,
-    fontSize: fontSize.lg,
-    fontFamily: fontFamily.displayBold,
   },
   barraBalance: {
     flexDirection: 'row',
-    height: 6,
-    borderRadius: radius.sm,
-    overflow: 'hidden',
-    backgroundColor: colors.surfaceLight,
+    height: 8,
+    gap: 3,
     marginTop: spacing.md,
   },
+  barraTramo: {
+    borderRadius: radius.full,
+  },
   balanceCaption: {
+    ...type.caption,
+    fontSize: 12,
     color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.regular,
     textAlign: 'center',
-    marginTop: spacing.sm,
+    marginTop: spacing.md,
   },
   racha: {
     flexDirection: 'row',
@@ -355,17 +400,17 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   rachaTexto: {
+    ...type.label,
+    fontSize: 13,
     color: colors.primary,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.displaySemibold,
   },
 
   comparativa: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
+    borderCurve: 'continuous',
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
     marginBottom: spacing.sm,
   },
   comparativaFila: {
@@ -375,19 +420,18 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   comparativaValor: {
-    color: colors.textSecondary,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displayBold,
+    ...type.stat,
+    fontSize: 17,
+    color: colors.textMuted,
     width: 60,
   },
   comparativaValorIzquierda: { textAlign: 'left' },
   comparativaValorDerecha: { textAlign: 'right' },
   comparativaValorMejor: { color: colors.text },
   comparativaLabel: {
+    ...type.label,
     flex: 1,
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.semibold,
+    fontSize: 13,
     textAlign: 'center',
   },
   barrasFila: {
@@ -398,30 +442,25 @@ const styles = StyleSheet.create({
   barraHuecoIzquierda: {
     flex: 1,
     backgroundColor: colors.surfaceLight,
-    borderRadius: radius.sm,
+    borderRadius: radius.full,
     overflow: 'hidden',
     alignItems: 'flex-end',
   },
   barraHuecoDerecha: {
     flex: 1,
     backgroundColor: colors.surfaceLight,
-    borderRadius: radius.sm,
+    borderRadius: radius.full,
     overflow: 'hidden',
     alignItems: 'flex-start',
   },
   barra: {
     height: '100%',
-    borderRadius: radius.sm,
+    borderRadius: radius.full,
   },
-  barraLocal: { backgroundColor: colors.primary },
-  barraVisitante: { backgroundColor: colors.secondary },
 
   listaTitulo: {
-    color: colors.text,
-    fontSize: fontSize.lg,
-    fontFamily: fontFamily.displayBold,
-    marginTop: spacing.md,
-    marginBottom: spacing.sm,
+    marginTop: spacing.xl,
+    marginBottom: spacing.xs,
   },
   temporadaFila: {
     flexDirection: 'row',
@@ -432,21 +471,19 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xs,
   },
   temporada: {
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
+    ...type.label,
+    fontFamily: fontFamily.semibold,
+    fontSize: 14,
+    color: colors.text,
   },
   temporadaBalance: {
+    ...type.label,
     color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.displaySemibold,
-    letterSpacing: 0.5,
   },
   fila: {
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.sm,
-    borderRadius: radius.md,
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
   filaPressed: { backgroundColor: colors.surface },
@@ -454,17 +491,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    marginBottom: 2,
+    marginBottom: spacing.xs,
   },
   filaFecha: {
+    ...type.caption,
+    fontSize: 12,
     color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.medium,
   },
   filaFase: {
-    color: colors.secondary,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.displaySemibold,
+    ...type.label,
+    fontSize: 12,
+    color: colors.primary,
   },
   filaMarcador: {
     flexDirection: 'row',
@@ -480,10 +517,9 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   filaAbbr: {
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
-    letterSpacing: 0.5,
+    fontFamily: fontFamily.semibold,
+    fontSize: 14,
+    color: colors.textMuted,
   },
   filaPuntos: {
     flexDirection: 'row',
@@ -492,33 +528,37 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   filaPuntosTexto: {
-    color: colors.textSecondary,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displaySemibold,
-    minWidth: 28,
-    textAlign: 'center',
-  },
-  filaGuion: {
+    fontFamily: fontFamily.condensedBold,
+    fontSize: 20,
+    fontVariant: ['tabular-nums'],
     color: colors.textMuted,
-    fontSize: fontSize.sm,
+    minWidth: 40,
+  },
+  // El guion queda fijo aunque un marcador tenga dos cifras y el otro tres
+  filaPuntosIzquierda: { textAlign: 'right' },
+  filaPuntosDerecha: { textAlign: 'left' },
+  filaGuion: {
+    fontFamily: fontFamily.condensedBold,
+    fontSize: 16,
+    color: colors.textMuted,
   },
   filaGanador: {
     color: colors.text,
-    fontFamily: fontFamily.displayBold,
   },
   verMas: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
-    paddingVertical: spacing.md,
+    minHeight: 48,
     marginTop: spacing.sm,
     borderRadius: radius.md,
   },
   verMasPressed: { backgroundColor: colors.surface },
   verMasTexto: {
+    ...type.label,
+    fontFamily: fontFamily.semibold,
+    fontSize: 15,
     color: colors.primary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
   },
 });

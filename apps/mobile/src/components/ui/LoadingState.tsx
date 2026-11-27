@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
   message: {
     color: colors.textSecondary,
     fontSize: fontSize.md,
-    fontFamily: fontFamily.displayMedium,
+    fontFamily: fontFamily.medium,
     textAlign: 'center',
   },
   messageCompact: {

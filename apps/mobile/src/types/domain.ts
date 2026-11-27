@@ -87,6 +87,8 @@ export type PlayerGameLogEntry = {
   opponentAbbreviation?: string;
   winLoss?: 'W' | 'L';
   minutes: number;
+  /** Segundos exactos jugados, cuando se conocen (la CDN de la NBA). */
+  seconds?: number;
   points: number;
   rebounds: number;
   assists: number;
@@ -119,6 +121,8 @@ export type GameBoxScoreEntry = {
   photoUrl?: string;
   teamId: string;
   minutes: number;
+  /** Segundos exactos jugados, cuando se conocen (la CDN de la NBA). */
+  seconds?: number;
   points: number;
   rebounds: number;
   assists: number;

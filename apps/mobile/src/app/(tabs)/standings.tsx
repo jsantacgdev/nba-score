@@ -2,12 +2,11 @@ import { useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { Trophy } from '@/components/ui/Trophy';
 import { SeasonButton, SeasonPicker } from '@/components/ui/SeasonPicker';
 import { useStandings, useStandingsSeasons } from '@/hooks/useStandings';
-import { colors, fontSize, fontFamily, radius, spacing } from '@/constants/theme';
+import { colors, fontFamily, radius, spacing, type } from '@/constants/theme';
 import type { LeagueStanding } from '@/types/domain';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -21,6 +20,13 @@ const VISTAS: { key: Vista; label: string }[] = [
   { key: 'sedes', label: 'Casa y fuera' },
   { key: 'forma', label: 'Forma' },
 ];
+
+/** Cortes de la tabla: del 7.º al 10.º van al play-in, del 11.º en adelante fuera. */
+function corteAntesDe(posicion: number): string | null {
+  if (posicion === 7) return 'Play-in';
+  if (posicion === 11) return 'Fuera de playoffs';
+  return null;
+}
 
 export default function StandingsScreen() {
   const [conference, setConference] = useState<ConferenceFilter>('East');
@@ -39,17 +45,19 @@ export default function StandingsScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.title}>Clasificación</Text>
+        <Text style={styles.title} accessibilityRole="header">
+          Clasificación
+        </Text>
       </View>
 
-      <View style={styles.tabsRow}>
+      <View style={styles.tabsRow} accessibilityRole="tablist">
         <ConferenceTab
-          label="Conferencia Este"
+          label="Este"
           active={conference === 'East'}
           onPress={() => setConference('East')}
         />
         <ConferenceTab
-          label="Conferencia Oeste"
+          label="Oeste"
           active={conference === 'West'}
           onPress={() => setConference('West')}
         />
@@ -63,10 +71,10 @@ export default function StandingsScreen() {
         />
         <Pressable
           onPress={() => router.push({ pathname: '/playoffs', params: { season: season ?? '' } })}
+          accessibilityRole="button"
           style={({ pressed }) => [styles.cuadroBoton, pressed && styles.cuadroBotonPressed]}
         >
-          <Ionicons name="git-network-outline" size={14} color={colors.primary} />
-          <Text style={styles.cuadroTexto}>Playoffs</Text>
+          <Text style={styles.cuadroTexto}>Cuadro de playoffs</Text>
         </Pressable>
       </View>
 
@@ -75,7 +83,13 @@ export default function StandingsScreen() {
           <Pressable
             key={v.key}
             onPress={() => setVista(v.key)}
-            style={[styles.vistaChip, vista === v.key && styles.vistaChipActive]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: vista === v.key }}
+            style={({ pressed }) => [
+              styles.vistaChip,
+              pressed && vista !== v.key && styles.vistaChipPressed,
+              vista === v.key && styles.vistaChipActive,
+            ]}
           >
             <Text style={[styles.vistaChipText, vista === v.key && styles.vistaChipTextActive]}>
               {v.label}
@@ -101,19 +115,17 @@ export default function StandingsScreen() {
               colors={[colors.primary]}
             />
           }
-          ListHeaderComponent={
-            <View>
-              <Legend />
-              <StandingsHeaderRow vista={vista} />
-            </View>
-          }
+          ListHeaderComponent={<StandingsHeaderRow vista={vista} />}
           renderItem={({ item, index }) => (
-            <StandingsRow
-              standing={item}
-              position={index + 1}
-              season={season}
-              vista={vista}
-            />
+            <>
+              {corteAntesDe(index + 1) && <Corte texto={corteAntesDe(index + 1) ?? ''} />}
+              <StandingsRow
+                standing={item}
+                position={index + 1}
+                season={season}
+                vista={vista}
+              />
+            </>
           )}
         />
       )}
@@ -142,23 +154,24 @@ function ConferenceTab({
   onPress: () => void;
 }) {
   return (
-    <Pressable onPress={onPress} style={[styles.confTab, active && styles.confTabActive]}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: active }}
+      style={({ pressed }) => [styles.confTab, pressed && !active && styles.confTabPressed]}
+    >
       <Text style={[styles.confTabText, active && styles.confTabTextActive]}>{label}</Text>
+      <View style={[styles.confTabLinea, active && styles.confTabLineaActiva]} />
     </Pressable>
   );
 }
 
-function Legend() {
+/** Corte rotulado entre zonas de la tabla. */
+function Corte({ texto }: { texto: string }) {
   return (
-    <View style={styles.legend}>
-      <View style={styles.legendItem}>
-        <View style={[styles.legendSwatch, styles.legendSwatchPlayoff]} />
-        <Text style={styles.legendText}>Playoffs</Text>
-      </View>
-      <View style={styles.legendItem}>
-        <View style={[styles.legendSwatch, styles.legendSwatchPlayIn]} />
-        <Text style={styles.legendText}>Play-in</Text>
-      </View>
+    <View style={styles.corte}>
+      <Text style={styles.corteTexto}>{texto}</Text>
+      <View style={styles.corteLinea} />
     </View>
   );
 }
@@ -180,18 +193,18 @@ function StandingsHeaderRow({ vista }: { vista: Vista }) {
 
       {vista === 'sedes' && (
         <>
-          <Text style={[styles.headerText, styles.colSplit]}>CASA</Text>
-          <Text style={[styles.headerText, styles.colSplit]}>FUERA</Text>
+          <Text style={[styles.headerText, styles.colSplit]}>Casa</Text>
+          <Text style={[styles.headerText, styles.colSplit]}>Fuera</Text>
         </>
       )}
 
       {vista === 'forma' && (
         <>
           <Text style={[styles.headerText, styles.colStreak]} numberOfLines={1}>
-            RACHA
+            Racha
           </Text>
-          <Text style={[styles.headerText, styles.colChips]}>ÚLT. 5</Text>
-          <Text style={[styles.headerText, styles.colLast10]}>ÚLT. 10</Text>
+          <Text style={[styles.headerText, styles.colChips]}>Últ. 5</Text>
+          <Text style={[styles.headerText, styles.colLast10]}>Últ. 10</Text>
         </>
       )}
     </View>
@@ -243,8 +256,6 @@ function StandingsRow({
   season?: string;
   vista: Vista;
 }) {
-  const isPlayoffSpot = position <= 6;
-  const isPlayInSpot = position >= 7 && position <= 10;
   const diff = standing.pointDifferential;
 
   return (
@@ -255,19 +266,14 @@ function StandingsRow({
           params: { id: standing.teamId, season: season ?? '' },
         })
       }
-      style={({ pressed }) => [
-        styles.row,
-        isPlayoffSpot && styles.rowPlayoff,
-        isPlayInSpot && styles.rowPlayIn,
-        pressed && styles.rowPressed,
-      ]}
+      accessibilityRole="button"
+      accessibilityLabel={`${position}. ${standing.name}, ${standing.wins} victorias y ${standing.losses} derrotas`}
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
-      <View style={[styles.colPosition, styles.positionWrap]}>
-        <Text style={styles.positionText}>{position}</Text>
-      </View>
+      <Text style={[styles.positionText, styles.colPosition]}>{position}</Text>
 
       <View style={[styles.colTeam, styles.teamCell]}>
-        <TeamLogo logoUrl={standing.logoUrl} abbreviation={standing.abbreviation} size={28} />
+        <TeamLogo logoUrl={standing.logoUrl} abbreviation={standing.abbreviation} size={26} />
         <Text style={styles.teamName} numberOfLines={1}>
           {standing.name}
         </Text>
@@ -278,7 +284,7 @@ function StandingsRow({
         <>
           <Text style={[styles.statText, styles.colStat]}>{standing.wins}</Text>
           <Text style={[styles.statText, styles.colStat]}>{standing.losses}</Text>
-          <Text style={[styles.statText, styles.colStat]}>
+          <Text style={[styles.statText, styles.statTenue, styles.colStat]}>
             {standing.winPercentage.toFixed(3).substring(1)}
           </Text>
           <Text
@@ -330,130 +336,113 @@ function StandingsRow({
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   header: {
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
   },
   title: {
-    color: colors.text,
-    fontSize: fontSize.xxxl,
-    fontFamily: fontFamily.displayBold,
+    ...type.screenTitle,
   },
+
+  // Este / Oeste
   tabsRow: {
     flexDirection: 'row',
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.md,
-    gap: spacing.sm,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
   },
   confTab: {
     flex: 1,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.full,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
+    justifyContent: 'space-between',
+    minHeight: 48,
+    paddingTop: spacing.md,
   },
-  confTabActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
+  confTabPressed: { backgroundColor: colors.surface },
   confTabText: {
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
+    ...type.label,
+    fontFamily: fontFamily.semibold,
+    fontSize: 15,
+    color: colors.textMuted,
   },
-  confTabTextActive: {
-    color: colors.text,
+  confTabTextActive: { color: colors.text },
+  confTabLinea: {
+    height: 3,
+    alignSelf: 'stretch',
+    marginHorizontal: spacing.xl,
+    borderTopLeftRadius: 2,
+    borderTopRightRadius: 2,
+    backgroundColor: 'rgba(0,0,0,0)',
   },
+  confTabLineaActiva: { backgroundColor: colors.primary },
+
   seasonRow: {
     flexDirection: 'row',
-    justifyContent: 'center',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
   },
   cuadroBoton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 6,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  cuadroBotonPressed: { opacity: 0.6 },
-  cuadroTexto: {
-    color: colors.primary,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.displaySemibold,
-  },
-  vistaRow: {
-    flexDirection: 'row',
+    minHeight: 40,
     justifyContent: 'center',
-    gap: spacing.xs,
     paddingHorizontal: spacing.md,
-    paddingBottom: spacing.md,
+    borderRadius: radius.md,
   },
-  vistaChip: {
-    paddingVertical: 6,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  vistaChipActive: {
-    backgroundColor: colors.surfaceLight,
-    borderColor: colors.primary,
-  },
-  vistaChipText: {
-    color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.displaySemibold,
-  },
-  vistaChipTextActive: {
-    color: colors.text,
-  },
-  listContent: {
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.md,
+  cuadroBotonPressed: { backgroundColor: colors.surface },
+  cuadroTexto: {
+    ...type.label,
+    fontFamily: fontFamily.semibold,
+    fontSize: 14,
+    color: colors.primary,
   },
 
-  // Leyenda
-  legend: {
+  vistaRow: {
     flexDirection: 'row',
-    gap: spacing.md,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.xs,
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
   },
-  legendItem: {
+  vistaChip: {
+    minHeight: 34,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.full,
+    backgroundColor: colors.surface,
+  },
+  vistaChipPressed: { backgroundColor: colors.surfaceLight },
+  vistaChipActive: { backgroundColor: colors.primary },
+  vistaChipText: {
+    ...type.label,
+    fontSize: 14,
+  },
+  // Texto oscuro sobre ámbar: el blanco no tiene contraste suficiente
+  vistaChipTextActive: { color: colors.background, fontFamily: fontFamily.semibold },
+
+  listContent: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.lg,
+  },
+
+  // Corte entre zonas
+  corte: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: spacing.sm,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xs,
   },
-  legendSwatch: {
-    width: 14,
-    height: 14,
-    borderRadius: 3,
-    borderWidth: 1,
+  corteTexto: {
+    ...type.caption,
+    fontSize: 12,
+    color: colors.textMuted,
   },
-  legendSwatchPlayoff: {
-    backgroundColor: 'rgba(93, 171, 133, 0.18)',
-    borderColor: 'rgba(93, 171, 133, 0.35)',
-  },
-  legendSwatchPlayIn: {
-    backgroundColor: 'rgba(217, 176, 86, 0.18)',
-    borderColor: 'rgba(217, 176, 86, 0.35)',
-  },
-  legendText: {
-    color: colors.textSecondary,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold,
+  corteLinea: {
+    flex: 1,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.borderStrong,
   },
 
   // Tabla
@@ -461,19 +450,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.xs,
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
   headerText: {
+    ...type.label,
+    fontSize: 12,
     color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.displayBold,
-    letterSpacing: 0.5,
   },
   colPosition: {
-    width: 32,
-    alignItems: 'center',
+    width: 28,
+    textAlign: 'center',
   },
   colTeam: {
     flex: 1,
@@ -483,7 +470,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   colStatDiff: {
-    width: 56,
+    width: 52,
     textAlign: 'right',
   },
   colSplit: {
@@ -495,7 +482,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   colChips: {
-    width: 85,
+    width: 90,
     textAlign: 'center',
   },
   colLast10: {
@@ -508,62 +495,52 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   chip: {
-    width: 15,
+    width: 16,
     height: 18,
     borderRadius: 4,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipGanado: { backgroundColor: 'rgba(93, 171, 133, 0.25)' },
-  chipPerdido: { backgroundColor: 'rgba(209, 100, 100, 0.2)' },
+  chipGanado: { backgroundColor: colors.successTint },
+  chipPerdido: { backgroundColor: colors.dangerTint },
   chipTexto: {
     fontSize: 10,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.semibold,
   },
   chipTextoGanado: { color: colors.success },
   chipTextoPerdido: { color: colors.danger },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.xs,
-    borderBottomWidth: 1,
+    minHeight: 48,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
-  },
-  rowPlayoff: {
-    backgroundColor: 'rgba(93, 171, 133, 0.12)',
-  },
-  rowPlayIn: {
-    backgroundColor: 'rgba(217, 176, 86, 0.12)',
   },
   rowPressed: {
     backgroundColor: colors.surface,
   },
-  positionWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   positionText: {
-    color: colors.text,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
+    ...type.stat,
+    fontSize: 14,
+    color: colors.textMuted,
   },
   teamCell: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+    paddingLeft: spacing.xs,
   },
   teamName: {
-    color: colors.text,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
+    ...type.teamName,
     flexShrink: 1,
   },
   statText: {
-    color: colors.text,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
+    ...type.stat,
+    fontFamily: fontFamily.medium,
+    fontSize: 14,
+  },
+  statTenue: {
+    color: colors.textSecondary,
   },
   diffPositive: {
     color: colors.success,

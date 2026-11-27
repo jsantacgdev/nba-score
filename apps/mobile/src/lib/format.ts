@@ -99,14 +99,40 @@ export function formatLongDate(date: Date): string {
 
 export function formatShortDate(date: Date): string {
   const e = enEspana(date);
-  return `${DIAS[e.getUTCDay()]}, ${e.getUTCDate()} ${MESES_CORTOS[e.getUTCMonth()]}`;
+  const dia = DIAS[e.getUTCDay()] ?? '';
+  // Siempre abre la línea: "Jueves, 26 nov"
+  return `${dia.charAt(0).toUpperCase()}${dia.slice(1)}, ${e.getUTCDate()} ${MESES_CORTOS[e.getUTCMonth()]}`;
 }
 
-export function formatMinutes(minutes: number): string {
+/**
+ * Minutos jugados. La base y ESPN dan minutos enteros: se escriben tal cual,
+ * "34", sin inventar segundos. El directo de la NBA trae segundos reales y
+ * entonces sale "33:12". Una tabla debe usar un único formato: pasa
+ * conSegundos según si alguna fila los trae.
+ */
+export function formatMinutes(
+  minutes: number,
+  conSegundos: boolean = !Number.isInteger(minutes),
+): string {
+  if (!conSegundos) return String(Math.round(minutes));
   const total = Math.round(minutes * 60);
   const m = Math.floor(total / 60);
   const s = total % 60;
   return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+/**
+ * ¿Trae segundos esta fila de box score? Sí si se guardaron los exactos
+ * (seconds) o si los minutos llevan decimales. Con 34:00 justos, minutes es
+ * entero y solo seconds lo delata.
+ */
+export function tieneSegundos(fila: { minutes: number; seconds?: number }): boolean {
+  return fila.seconds !== undefined || !Number.isInteger(fila.minutes);
+}
+
+/** Minutos de una fila suelta: "31:29" si se saben los segundos, "34" si no. */
+export function formatMinutosFila(fila: { minutes: number; seconds?: number }): string {
+  return formatMinutes(fila.minutes, tieneSegundos(fila));
 }
 
 /**

@@ -15,6 +15,7 @@ import { TeamLogo } from '@/components/ui/TeamLogo';
 import { PlayerAvatar } from '@/components/ui/PlayerAvatar';
 import { useSearch } from '@/hooks/useSearch';
 import { colors, fontSize, fontFamily, radius, spacing } from '@/constants/theme';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import type { SearchResultPlayer, SearchResultTeam } from '@/types/domain';
 import { getPositionName } from '@/constants/positions';
 import { Image } from 'expo-image';
@@ -36,7 +37,12 @@ export default function SearchScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.searchBar}>
-        <Pressable onPress={() => router.back()} style={styles.backButton}>
+        <Pressable
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Volver"
+          style={styles.backButton}
+        >
           <Ionicons name="arrow-back" size={24} color={colors.text} />
         </Pressable>
 
@@ -54,7 +60,12 @@ export default function SearchScreen() {
             returnKeyType="search"
           />
           {query.length > 0 && (
-            <Pressable onPress={() => setQuery('')} hitSlop={8}>
+            <Pressable
+              onPress={() => setQuery('')}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Borrar búsqueda"
+            >
               <Ionicons name="close-circle" size={18} color={colors.textMuted} />
             </Pressable>
           )}
@@ -65,7 +76,7 @@ export default function SearchScreen() {
         <EmptyState
           icon="search"
           title="Busca jugadores o equipos"
-          message="Escribe al menos 2 caracteres para empezar."
+          message="Escribe el nombre de un jugador o de un equipo."
         />
       )}
 
@@ -89,7 +100,7 @@ export default function SearchScreen() {
             <View>
               {teams.length > 0 && (
                 <View style={styles.section}>
-                  <Text style={styles.sectionTitle}>Equipos · {teams.length}</Text>
+                  <SectionHeader title="Equipos" count={teams.length} />
                   {teams.map((t) => (
                     <TeamSearchRow key={t.id} team={t} />
                   ))}
@@ -98,7 +109,7 @@ export default function SearchScreen() {
 
               {players.length > 0 && (
                 <View style={styles.section}>
-                  <Text style={styles.sectionTitle}>Jugadores · {players.length}</Text>
+                  <SectionHeader title="Jugadores" count={players.length} />
                   {players.map((p) => (
                     <PlayerSearchRow key={p.id} player={p} />
                   ))}
@@ -130,6 +141,7 @@ function TeamSearchRow({ team }: { team: SearchResultTeam }) {
   return (
     <Pressable
       onPress={() => router.replace({ pathname: '/team/[id]', params: { id: team.id } })}
+      accessibilityRole="button"
       style={({ pressed }) => [styles.resultRow, pressed && styles.resultRowPressed]}
     >
       <TeamLogo logoUrl={team.logoUrl} abbreviation={team.abbreviation} size={40} />
@@ -139,7 +151,6 @@ function TeamSearchRow({ team }: { team: SearchResultTeam }) {
           {team.conference === 'East' ? 'Conferencia Este' : 'Conferencia Oeste'}
         </Text>
       </View>
-      <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
     </Pressable>
   );
 }
@@ -148,6 +159,7 @@ function PlayerSearchRow({ player }: { player: SearchResultPlayer }) {
   return (
     <Pressable
       onPress={() => router.replace({ pathname: '/player/[id]', params: { id: player.id } })}
+      accessibilityRole="button"
       style={({ pressed }) => [styles.resultRow, pressed && styles.resultRowPressed]}
     >
       <PlayerAvatar
@@ -179,7 +191,6 @@ function PlayerSearchRow({ player }: { player: SearchResultPlayer }) {
           )}
         </View>
       </View>
-      <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
     </Pressable>
   );
 }
@@ -205,8 +216,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     gap: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
+    minHeight: 44,
   },
   input: {
     flex: 1,
@@ -224,7 +234,7 @@ const styles = StyleSheet.create({
   emptyTitle: {
     color: colors.text,
     fontSize: fontSize.lg,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
   },
   emptySubtitle: {
     color: colors.textMuted,
@@ -232,16 +242,17 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   listContent: {
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.lg,
   },
   section: {
+    marginTop: spacing.md,
     marginBottom: spacing.lg,
   },
   sectionTitle: {
     color: colors.textSecondary,
     fontSize: fontSize.sm,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: spacing.sm,
@@ -249,17 +260,14 @@ const styles = StyleSheet.create({
   resultRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
+    minHeight: 60,
     paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    marginBottom: spacing.xs,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
     gap: spacing.md,
   },
   resultRowPressed: {
-    opacity: 0.7,
+    backgroundColor: colors.surface,
   },
   resultInfo: {
     flex: 1,
@@ -267,7 +275,7 @@ const styles = StyleSheet.create({
   resultPrimary: {
     color: colors.text,
     fontSize: fontSize.md,
-    fontFamily: fontFamily.displaySemibold,
+    fontFamily: fontFamily.semibold,
   },
   resultSecondary: {
     color: colors.textMuted,

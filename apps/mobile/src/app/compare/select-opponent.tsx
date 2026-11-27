@@ -32,7 +32,12 @@ export default function SelectOpponentScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.searchBar}>
-        <Pressable onPress={() => router.back()} style={styles.backButton}>
+        <Pressable
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Volver"
+          style={styles.backButton}
+        >
           <Ionicons name="arrow-back" size={24} color={colors.text} />
         </Pressable>
         <View style={styles.inputWrapper}>
@@ -55,16 +60,11 @@ export default function SelectOpponentScreen() {
         </View>
       </View>
 
-      <View style={styles.titleSection}>
-        <Text style={styles.title}>Elige al rival</Text>
-        <Text style={styles.subtitle}>Busca el jugador con el que quieres comparar</Text>
-      </View>
-
       {!hasQuery && (
         <EmptyState
           icon="people-outline"
-          title="Elige un rival"
-          message="Escribe al menos 2 caracteres para buscar."
+          title="Elige con quién comparar"
+          message="Escribe el nombre de un jugador."
         />
       )}
 
@@ -97,6 +97,7 @@ function OpponentRow({ player, onSelect }: { player: SearchResultPlayer; onSelec
   return (
     <Pressable
       onPress={onSelect}
+      accessibilityRole="button"
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
       <PlayerAvatar
@@ -125,7 +126,6 @@ function OpponentRow({ player, onSelect }: { player: SearchResultPlayer; onSelec
           )}
         </View>
       </View>
-      <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
     </Pressable>
   );
 }
@@ -149,8 +149,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     gap: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
+    minHeight: 44,
   },
   input: {
     flex: 1,
@@ -165,7 +164,7 @@ const styles = StyleSheet.create({
   title: {
     color: colors.text,
     fontSize: fontSize.xl,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
   },
   subtitle: {
     color: colors.textSecondary,
@@ -184,27 +183,24 @@ const styles = StyleSheet.create({
     fontSize: fontSize.md,
   },
   listContent: {
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.xl,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
+    minHeight: 60,
     paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    marginBottom: spacing.xs,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
     gap: spacing.md,
   },
-  rowPressed: { opacity: 0.7 },
+  rowPressed: { backgroundColor: colors.surface },
   rowInfo: { flex: 1 },
   rowName: {
     color: colors.text,
     fontSize: fontSize.md,
-    fontFamily: fontFamily.displaySemibold,
+    fontFamily: fontFamily.semibold,
   },
   rowMeta: {
     flexDirection: 'row',

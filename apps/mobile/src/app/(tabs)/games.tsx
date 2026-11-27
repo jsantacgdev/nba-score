@@ -6,8 +6,9 @@ import { GameCard } from '@/components/game/GameCard';
 import { DateSelector } from '@/components/game/DateSelector';
 import { useGamesByDate } from '@/hooks/useGamesByDate';
 import { fetchMostRecentGameDate } from '@/lib/api/games';
-import { formatLongDate, isSameDay, startOfDay, formatShortDate } from '@/lib/format';
-import { colors, fontSize, fontFamily, spacing } from '@/constants/theme';
+import { isSameDay, startOfDay } from '@/lib/format';
+import { colors, spacing, type } from '@/constants/theme';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import { useRecentDays, useUpcomingDays } from '@/hooks/useRecentDays';
 import { SearchButton } from '@/components/ui/SearchButton';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -46,9 +47,7 @@ export default function GamesScreen() {
   const proximosDias =
     showRecentDays && upcomingDays && upcomingDays.length > 0 ? (
       <View style={styles.recentDaysSection}>
-        <View style={styles.recentDaysHeader}>
-          <Text style={styles.recentDaysTitle}>Próximos partidos</Text>
-        </View>
+        <SectionHeader title="Próximos partidos" />
         {upcomingDays.map((day) => (
           <CollapsibleDaySection
             key={day.date.toISOString()}
@@ -63,7 +62,9 @@ export default function GamesScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.topBar}>
-        <Text style={styles.dateLabel}>{formatLongDate(selectedDate)}</Text>
+        <Text style={styles.titulo} accessibilityRole="header">
+          Partidos
+        </Text>
         <SearchButton />
       </View>
 
@@ -110,24 +111,24 @@ export default function GamesScreen() {
 
             {liveGames.length > 0 && (
               <Section title="En vivo" count={liveGames.length} showLiveIndicator>
-                {liveGames.map((g, i) => (
-                  <GameCard key={g.id} game={g} index={i} />
+                {liveGames.map((g) => (
+                  <GameCard key={g.id} game={g} />
                 ))}
               </Section>
             )}
 
             {finalGames.length > 0 && (
               <Section title="Finalizados" count={finalGames.length}>
-                {finalGames.map((g, i) => (
-                  <GameCard key={g.id} game={g} index={i} />
+                {finalGames.map((g) => (
+                  <GameCard key={g.id} game={g} />
                 ))}
               </Section>
             )}
 
             {scheduledGames.length > 0 && (
               <Section title="Próximos" count={scheduledGames.length}>
-                {scheduledGames.map((g, i) => (
-                  <GameCard key={g.id} game={g} index={i} probHome={probabilidades?.[g.id]} />
+                {scheduledGames.map((g) => (
+                  <GameCard key={g.id} game={g} probHome={probabilidades?.[g.id]} />
                 ))}
               </Section>
             )}
@@ -136,9 +137,7 @@ export default function GamesScreen() {
 
             {showRecentDays && recentDays && recentDays.length > 0 && (
               <View style={styles.recentDaysSection}>
-                <View style={styles.recentDaysHeader}>
-                  <Text style={styles.recentDaysTitle}>Partidos pasados</Text>
-                </View>
+                <SectionHeader title="Partidos pasados" />
                 {recentDays.map((day) => (
                   <CollapsibleDaySection
                     key={day.date.toISOString()}
@@ -168,11 +167,7 @@ function Section({
 }) {
   return (
     <View style={styles.section}>
-      <View style={styles.sectionHeader}>
-        {showLiveIndicator && <View style={styles.liveIndicator} />}
-        <Text style={styles.sectionTitle}>{title}</Text>
-        <Text style={styles.sectionCount}>{count}</Text>
-      </View>
+      <SectionHeader title={title} count={count} live={showLiveIndicator} />
       {children}
     </View>
   );
@@ -180,90 +175,20 @@ function Section({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  dateHeader: {
-    paddingHorizontal: spacing.md,
-    paddingTop: 0,
-    paddingBottom: spacing.xs,
-  },
-  dateLabel: {
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
-    textTransform: 'capitalize',
-    letterSpacing: 0.5,
-  },
-  listContent: { padding: spacing.md },
-  emptyState: {
-    paddingVertical: spacing.xxl,
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  emptyTitle: {
-    color: colors.text,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displayBold,
-  },
-  emptySubtitle: {
-    color: colors.textMuted,
-    fontSize: fontSize.md,
-    textAlign: 'center',
-    paddingHorizontal: spacing.xl,
-  },
-  section: { marginBottom: spacing.lg },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: spacing.md,
-    gap: spacing.sm,
-  },
-  liveIndicator: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.danger,
-  },
-  sectionTitle: {
-    color: colors.text,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displayBold,
-    flex: 1,
-  },
-  sectionCount: {
-    color: colors.textMuted,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
-  },
-  recentDaysSection: {
-    marginTop: spacing.lg,
-  },
-  recentDaysHeader: {
-    paddingBottom: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    marginBottom: spacing.md,
-  },
-  recentDaysTitle: {
-    color: colors.text,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displayBold,
-  },
-  daySection: {
-    marginBottom: spacing.lg,
-  },
-  daySectionTitle: {
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displayBold,
-    textTransform: 'capitalize',
-    letterSpacing: 0.5,
-    marginBottom: spacing.sm,
-  },
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
-    paddingBottom: spacing.xs,
+  },
+  titulo: {
+    ...type.screenTitle,
+  },
+  listContent: { padding: spacing.lg, paddingTop: spacing.sm },
+  section: { marginBottom: spacing.xl },
+  recentDaysSection: {
+    marginTop: spacing.md,
+    marginBottom: spacing.xl,
   },
 });

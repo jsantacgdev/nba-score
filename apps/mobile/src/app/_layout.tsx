@@ -7,6 +7,11 @@ import {
   Inter_800ExtraBold,
 } from '@expo-google-fonts/inter';
 import { Sora_500Medium, Sora_600SemiBold, Sora_700Bold } from '@expo-google-fonts/sora';
+import {
+  BarlowCondensed_600SemiBold,
+  BarlowCondensed_700Bold,
+  BarlowCondensed_800ExtraBold,
+} from '@expo-google-fonts/barlow-condensed';
 
 import { useEffect } from 'react';
 import { router, Stack } from 'expo-router';
@@ -17,7 +22,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { queryClient } from '@/lib/queryClient';
-import { colors } from '@/constants/theme';
+import { colors, fontFamily } from '@/constants/theme';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -27,6 +32,12 @@ Notifications.setNotificationHandler({
     shouldSetBadge: false,
   }),
 });
+
+// Las pestañas quedan siempre debajo. Al abrir la app desde una
+// notificación o un enlace, "atrás" vuelve a ellas en vez de cerrar la app.
+export const unstable_settings = {
+  anchor: '(tabs)',
+};
 
 export default function RootLayout() {
   useEffect(() => {
@@ -48,6 +59,9 @@ export default function RootLayout() {
     Sora_500Medium,
     Sora_600SemiBold,
     Sora_700Bold,
+    BarlowCondensed_600SemiBold,
+    BarlowCondensed_700Bold,
+    BarlowCondensed_800ExtraBold,
   });
 
   if (!fontsLoaded) {
@@ -63,10 +77,12 @@ export default function RootLayout() {
             screenOptions={{
               headerStyle: { backgroundColor: colors.background },
               headerTintColor: colors.text,
+              headerTitleStyle: { fontFamily: fontFamily.semibold, fontSize: 17 },
+              headerShadowVisible: false,
               contentStyle: { backgroundColor: colors.background },
             }}
           >
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="(tabs)" options={{ headerShown: false, presentation: 'card' }} />
             <Stack.Screen
               name="search"
               options={{
@@ -91,6 +107,9 @@ export default function RootLayout() {
                 animation: 'slide_from_bottom',
               }}
             />
+            {/* Favoritos no es pestaña: con expo-router 58 una pestaña oculta
+                con href: null redirige a la primera y no se podía abrir */}
+            <Stack.Screen name="favorites" options={{ title: '' }} />
             <Stack.Screen
               name="compare/[ids]"
               options={{

@@ -9,9 +9,18 @@ import { useEstadisticasPorCuarto, useEventoEspn } from '@/hooks/useLive';
 import { useGameDetail } from '@/hooks/useGameDetail';
 import { useTeamInjuries } from '@/hooks/useTeamRoster';
 import { esBaja, estadoLesion, tituloLesion } from '@/constants/injuries';
-import { formatDateDMY, formatMinutes } from '@/lib/format';
-import { colors, fontSize, fontFamily, radius, spacing } from '@/constants/theme';
-import type { GameBoxScoreEntry, GameLineupPlayer, PlayerInjury } from '@/types/domain';
+import { formatMinutes, formatShortDate, formatTime, tieneSegundos } from '@/lib/format';
+import { colors, fontFamily, radius, spacing, type } from '@/constants/theme';
+import { teamColor, withAlpha } from '@/constants/teamColors';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { PuntoVivo } from '@/components/ui/PuntoVivo';
+import type {
+  Game,
+  GameBoxScoreEntry,
+  GameLineupPlayer,
+  PlayerInjury,
+  Team,
+} from '@/types/domain';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { GameDetailSkeleton } from '@/components/ui/Skeleton';
 import { CourtLineup } from '@/components/game/CourtLineup';
@@ -33,7 +42,7 @@ import { useGameTeamForm } from '@/hooks/useGameTeamForm';
 import { useWinProbability } from '@/hooks/useWinProbability';
 import { useModelRecord } from '@/hooks/useModelRecord';
 import type { JugadorEnPista } from '@/components/game/CourtLineup';
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { usePaddingInferior } from '@/hooks/useBottomInset';
@@ -95,7 +104,8 @@ export default function GameDetailScreen() {
     porJugar,
   );
 
-  const [selectedTeam, setSelectedTeam] = useState<'home' | 'away'>('home');
+  // El visitante va a la izquierda en toda la pantalla, así que es el primero
+  const [selectedTeam, setSelectedTeam] = useState<'home' | 'away'>('away');
   const [detalle, setDetalle] = useState<{
     jugador: GameBoxScoreEntry;
     lado: 'home' | 'away';
@@ -175,7 +185,8 @@ export default function GameDetailScreen() {
   const homeWinning = jugado && game.scoreHome > game.scoreAway;
   const awayWinning = jugado && game.scoreAway > game.scoreHome;
 
-  const title = `${game.homeTeam.name} vs ${game.awayTeam.name}`;
+  const colorLocal = teamColor(game.homeTeam.abbreviation);
+  const colorVisitante = teamColor(game.awayTeam.abbreviation);
 
   const rosterDeCuarto = (lado: 'home' | 'away'): GameBoxScoreEntry[] | null => {
     if (cuarto === null) return null;
@@ -286,69 +297,30 @@ export default function GameDetailScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title }} />
+      {/* Sin título: el marcador de debajo ya dice quién juega */}
+      <Stack.Screen options={{ title: '' }} />
       <ScrollView style={styles.container} decelerationRate="fast" contentContainerStyle={[styles.content, paddingInferior]}>
-        {/* Marcador */}
-        <View style={styles.scoreboard}>
-          {!enJuego && <Text style={styles.gameDate}>{formatDateDMY(game.startsAt)}</Text>}
-          <Text style={[styles.gameStatus, enJuego && styles.gameStatusVivo]}>
-            {game.status === 'final' ? 'FINAL' : enJuego ? 'EN VIVO' : 'PROGRAMADO'}
-          </Text>
-          {enJuego && !!game.period && (
-            <Text style={styles.gameReloj}>
-              Q{game.period}
-              {reloj ? ` · ${reloj}` : ''}
-            </Text>
-          )}
+        <Marcador
+          game={game}
+          enJuego={enJuego}
+          jugado={jugado}
+          ganaLocal={homeWinning}
+          ganaVisitante={awayWinning}
+          reloj={reloj}
+        />
 
-          <View style={styles.scoreboardRow}>
-            <TeamBlock
-              teamId={game.homeTeam.id}
-              abbreviation={game.homeTeam.abbreviation}
-              logoUrl={game.homeTeam.logoUrl}
-            />
+        {mvp && (
+          <MVPCard
+            mvp={mvp}
+            color={mvp.teamId === game.homeTeam.id ? colorLocal : colorVisitante}
+          />
+        )}
 
-            <View style={styles.scoresCenter}>
-              {/* Sin jugar no hay marcador: un 0-0 se lee como empate */}
-              {jugado ? (
-                <NumeroVivo
-                  valor={game.scoreHome}
-                  activo={enJuego}
-                  colorBase={homeWinning ? colors.text : colors.textSecondary}
-                  style={styles.bigScore}
-                />
-              ) : (
-                <Text style={styles.bigScore}>-</Text>
-              )}
-              {/* El separador sobra sin marcador: quedarian tres guiones */}
-              {jugado && <Text style={styles.scoreSeparator}>-</Text>}
-              {jugado ? (
-                <NumeroVivo
-                  valor={game.scoreAway}
-                  activo={enJuego}
-                  colorBase={awayWinning ? colors.text : colors.textSecondary}
-                  style={styles.bigScore}
-                />
-              ) : (
-                <Text style={styles.bigScore}>-</Text>
-              )}
-            </View>
-
-            <TeamBlock
-              teamId={game.awayTeam.id}
-              abbreviation={game.awayTeam.abbreviation}
-              logoUrl={game.awayTeam.logoUrl}
-            />
-          </View>
-        </View>
-
-        {/* MVP */}
-        {mvp && <MVPCard mvp={mvp} />}
-
-        {/* Estadisticas o pista */}
-        <View style={styles.vistaRow}>
+        {/* Estadisticas, pista o cara a cara */}
+        <View style={styles.vistaRow} accessibilityRole="tablist">
           <VistaTab
-            label="Estadísticas"
+            // Sin jugar no hay estadísticas: lo que se ve son las plantillas
+            label={porJugar ? 'Plantillas' : 'Estadísticas'}
             active={vista === 'stats'}
             onPress={() => setVista('stats')}
           />
@@ -367,14 +339,16 @@ export default function GameDetailScreen() {
         {vista === 'court' && (
           <View style={styles.teamToggleRow}>
             <TeamToggle
-              label={game.homeTeam.abbreviation}
-              active={selectedTeam === 'home'}
-              onPress={() => setSelectedTeam('home')}
-            />
-            <TeamToggle
               label={game.awayTeam.abbreviation}
+              color={colorVisitante}
               active={selectedTeam === 'away'}
               onPress={() => setSelectedTeam('away')}
+            />
+            <TeamToggle
+              label={game.homeTeam.abbreviation}
+              color={colorLocal}
+              active={selectedTeam === 'home'}
+              onPress={() => setSelectedTeam('home')}
             />
           </View>
         )}
@@ -432,43 +406,47 @@ export default function GameDetailScreen() {
                   : 'No consta el quinteto inicial de este partido.'
               }
             />
-            <Banquillo jugadores={suplentesDe(selectedTeam)} />
+            <Banquillo
+              jugadores={suplentesDe(selectedTeam)}
+              onDetalle={(p) => abrirDetalle(selectedTeam, p)}
+            />
           </>
         ) : jugado ? (
           <>
-            <Text style={styles.pistaDetalle}>
-              Mantén pulsado un jugador para ver su detalle.
-            </Text>
-            <TeamBoxScore
-              title={game.homeTeam.fullName}
-              logoUrl={game.homeTeam.logoUrl}
-              roster={rosterLocal}
-              enVivo={enJuego && cuarto === null}
-              porCuarto={cuarto !== null}
-              onDetalle={(p) => abrirDetalle('home', p)}
-            />
             <TeamBoxScore
               title={game.awayTeam.fullName}
               logoUrl={game.awayTeam.logoUrl}
+              color={colorVisitante}
               roster={rosterVisitante}
               enVivo={enJuego && cuarto === null}
               porCuarto={cuarto !== null}
               onDetalle={(p) => abrirDetalle('away', p)}
             />
+            <TeamBoxScore
+              title={game.homeTeam.fullName}
+              logoUrl={game.homeTeam.logoUrl}
+              color={colorLocal}
+              roster={rosterLocal}
+              enVivo={enJuego && cuarto === null}
+              porCuarto={cuarto !== null}
+              onDetalle={(p) => abrirDetalle('home', p)}
+            />
           </>
         ) : (
           <>
             <TeamLineup
-              title={game.homeTeam.fullName}
-              logoUrl={game.homeTeam.logoUrl}
-              lineup={homeLineup}
-              lesiones={lesionesLocal}
-            />
-            <TeamLineup
               title={game.awayTeam.fullName}
               logoUrl={game.awayTeam.logoUrl}
+              color={colorVisitante}
               lineup={awayLineup}
               lesiones={lesionesVisitante}
+            />
+            <TeamLineup
+              title={game.homeTeam.fullName}
+              logoUrl={game.homeTeam.logoUrl}
+              color={colorLocal}
+              lineup={homeLineup}
+              lesiones={lesionesLocal}
             />
           </>
         )}
@@ -498,26 +476,132 @@ export default function GameDetailScreen() {
   );
 }
 
-function TeamBlock({
-  teamId,
-  abbreviation,
-  logoUrl,
+/**
+ * Marcador de retransmisión: visitante a la izquierda, local a la derecha,
+ * cada lado con el color de su equipo y el resultado grande en el centro.
+ */
+function Marcador({
+  game,
+  enJuego,
+  jugado,
+  ganaLocal,
+  ganaVisitante,
+  reloj,
 }: {
-  teamId: string;
-  abbreviation: string;
+  game: Game;
+  enJuego: boolean;
+  jugado: boolean;
+  ganaLocal: boolean;
+  ganaVisitante: boolean;
+  reloj?: string | null;
+}) {
+  const colorVisitante = teamColor(game.awayTeam.abbreviation);
+  const colorLocal = teamColor(game.homeTeam.abbreviation);
+  const final = game.status === 'final';
+  // En un partido acabado el perdedor se apaga; en directo brillan los dos
+  const colorPuntos = (gana: boolean) => (final && !gana ? colors.textMuted : colors.text);
+  const periodo = !game.period
+    ? ''
+    : game.period <= 4
+      ? `Q${game.period}`
+      : game.period === 5
+        ? 'PR'
+        : `PR${game.period - 4}`;
+
+  return (
+    <View style={styles.marcador}>
+      <View style={[styles.franja, styles.franjaIzquierda, { backgroundColor: colorVisitante }]} />
+      <View style={[styles.franja, styles.franjaDerecha, { backgroundColor: colorLocal }]} />
+
+      <Text style={styles.marcadorFecha}>{formatShortDate(game.startsAt)}</Text>
+
+      <View style={styles.marcadorFila}>
+        <EquipoMarcador team={game.awayTeam} />
+
+        <View style={styles.marcadorCentro}>
+          {/* Sin jugar no hay marcador: un 0-0 se leería como empate */}
+          {jugado ? (
+            <View style={styles.marcadorPuntos}>
+              <NumeroVivo
+                valor={game.scoreAway}
+                activo={enJuego}
+                colorBase={colorPuntos(ganaVisitante)}
+                style={[styles.puntosGrandes, styles.puntosIzquierda]}
+              />
+              <Text style={styles.guionGrande}>–</Text>
+              <NumeroVivo
+                valor={game.scoreHome}
+                activo={enJuego}
+                colorBase={colorPuntos(ganaLocal)}
+                style={[styles.puntosGrandes, styles.puntosDerecha]}
+              />
+            </View>
+          ) : (
+            <Text style={styles.horaGrande}>{formatTime(game.startsAt)}</Text>
+          )}
+
+          {enJuego ? (
+            <View style={styles.estadoVivo}>
+              <PuntoVivo />
+              <Text style={styles.estadoVivoTexto}>
+                {[periodo, reloj].filter(Boolean).join(' · ') || 'En vivo'}
+              </Text>
+            </View>
+          ) : (
+            <Text style={styles.estado}>{final ? 'Final' : 'Previa'}</Text>
+          )}
+        </View>
+
+        <EquipoMarcador team={game.homeTeam} />
+      </View>
+    </View>
+  );
+}
+
+function EquipoMarcador({ team }: { team: Team }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Ver ${team.fullName}`}
+      onPress={() => router.push({ pathname: '/team/[id]', params: { id: team.id } })}
+      style={({ pressed }) => [styles.equipoMarcador, pressed && styles.equipoMarcadorPressed]}
+    >
+      <View style={styles.logoGrandeFondo}>
+        {team.logoUrl ? (
+          <Image source={{ uri: team.logoUrl }} style={styles.logoGrande} contentFit="contain" />
+        ) : (
+          <Text style={styles.logoGrandeTexto}>{team.abbreviation}</Text>
+        )}
+      </View>
+      <Text style={styles.equipoMarcadorNombre} numberOfLines={1} adjustsFontSizeToFit>
+        {team.name}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Rótulo de equipo sobre una tabla: barra de color, escudo y nombre. */
+function CabeceraEquipo({
+  title,
+  logoUrl,
+  color,
+  children,
+}: {
+  title: string;
   logoUrl?: string;
+  color: string;
+  children?: ReactNode;
 }) {
   return (
-    <View style={styles.teamBlock}>
-      <Pressable
-        onPress={() => router.push({ pathname: '/team/[id]', params: { id: teamId } })}
-        style={({ pressed }) => [styles.teamCard, pressed && styles.teamCardPressed]}
-      >
-        {logoUrl && (
-          <Image source={{ uri: logoUrl }} style={styles.scoreLogo} contentFit="contain" />
-        )}
-      </Pressable>
-      <Text style={styles.teamAbbr}>{abbreviation}</Text>
+    <View style={styles.cabeceraEquipo}>
+      <View style={[styles.cabeceraBarra, { backgroundColor: color }]} />
+      {logoUrl && (
+        <Image source={{ uri: logoUrl }} style={styles.cabeceraLogo} contentFit="contain" />
+      )}
+      <Text style={styles.cabeceraTitulo} numberOfLines={1} accessibilityRole="header">
+        {title}
+      </Text>
+      {children}
     </View>
   );
 }
@@ -525,11 +609,13 @@ function TeamBlock({
 function TeamLineup({
   title,
   logoUrl,
+  color,
   lineup,
   lesiones,
 }: {
   title: string;
   logoUrl?: string;
+  color: string;
   lineup?: GameLineupPlayer[];
   lesiones?: Record<string, PlayerInjury>;
 }) {
@@ -548,21 +634,17 @@ function TeamLineup({
 
   return (
     <View style={styles.boxScoreSection}>
-      <View style={styles.boxScoreHeader}>
-        {logoUrl && (
-          <Image source={{ uri: logoUrl }} style={styles.boxScoreLogo} contentFit="contain" />
-        )}
-        <Text style={styles.boxScoreTitle}>{title}</Text>
+      <CabeceraEquipo title={title} logoUrl={logoUrl} color={color}>
         {bajas > 0 && (
           <View style={styles.bajasChip}>
-            <Ionicons name="medkit" size={11} color={colors.danger} />
+            <Ionicons name="medkit" size={12} color={colors.danger} />
             <Text style={styles.bajasChipTexto}>
               {bajas} {bajas === 1 ? 'baja' : 'bajas'}
             </Text>
           </View>
         )}
         <Text style={styles.lineupCount}>{lineup.length}</Text>
-      </View>
+      </CabeceraEquipo>
 
       {lineup.map((p) => {
         const lesion = lesiones?.[p.playerId];
@@ -575,6 +657,7 @@ function TeamLineup({
         return (
           <Pressable
             key={p.playerId}
+            accessibilityRole="button"
             onPress={() => router.push({ pathname: '/player/[id]', params: { id: p.playerId } })}
             style={({ pressed }) => [
               styles.playerRow,
@@ -587,7 +670,7 @@ function TeamLineup({
               <PlayerAvatar
                 photoUrl={p.photoUrl}
                 initials={`${p.firstName[0] ?? ''}${p.lastName[0] ?? ''}`}
-                size={26}
+                size={30}
               />
               <View style={styles.lineupTextos}>
                 <Text style={styles.playerName} numberOfLines={1}>
@@ -618,43 +701,57 @@ function TeamLineup({
   );
 }
 
-function MVPCard({ mvp }: { mvp: GameBoxScoreEntry }) {
+function MVPCard({ mvp, color }: { mvp: GameBoxScoreEntry; color: string }) {
+  const nombre = `${mvp.firstName} ${mvp.lastName}`;
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`MVP del partido: ${nombre}, ${mvp.points} puntos, ${mvp.rebounds} rebotes, ${mvp.assists} asistencias`}
       onPress={() => router.push({ pathname: '/player/[id]', params: { id: mvp.playerId } })}
-      style={({ pressed }) => [styles.mvpCard, pressed && styles.mvpCardPressed]}
+      style={({ pressed }) => [
+        styles.mvpCard,
+        pressed && styles.mvpCardPressed,
+      ]}
     >
-      <View style={styles.mvpBadge}>
-        <Ionicons name="star" size={14} color={colors.background} />
-        <Text style={styles.mvpBadgeText}>MVP DEL PARTIDO</Text>
-      </View>
-      <View style={styles.mvpContent}>
-        <PlayerAvatar
-          photoUrl={mvp.photoUrl}
-          initials={`${mvp.firstName[0] ?? ''}${mvp.lastName[0] ?? ''}`}
-          size={72}
-        />
-        <View style={styles.mvpInfo}>
-          <Text style={styles.mvpName}>
-            {mvp.firstName} {mvp.lastName}
-          </Text>
-          <View style={styles.mvpStatsRow}>
-            <Text style={styles.mvpStat}>
-              <Text style={styles.mvpStatValue}>{mvp.points}</Text> pts
-            </Text>
-            <Text style={styles.mvpStatDot}>·</Text>
-            <Text style={styles.mvpStat}>
-              <Text style={styles.mvpStatValue}>{mvp.rebounds}</Text> reb
-            </Text>
-            <Text style={styles.mvpStatDot}>·</Text>
-            <Text style={styles.mvpStat}>
-              <Text style={styles.mvpStatValue}>{mvp.assists}</Text> ast
-            </Text>
-          </View>
-          <Text style={styles.mvpScore}>Game Score: {mvp.gameScore.toFixed(1)}</Text>
+      <View style={[styles.franja, styles.franjaIzquierda, { backgroundColor: color }]} />
+      <PlayerAvatar
+        photoUrl={mvp.photoUrl}
+        initials={`${mvp.firstName[0] ?? ''}${mvp.lastName[0] ?? ''}`}
+        size={68}
+      />
+      <View style={styles.mvpInfo}>
+        <View style={styles.mvpEtiqueta}>
+          <Ionicons name="star" size={12} color={colors.primary} />
+          <Text style={styles.mvpEtiquetaTexto}>MVP del partido</Text>
+        </View>
+        <Text style={styles.mvpNombre} numberOfLines={1} adjustsFontSizeToFit>
+          {nombre}
+        </Text>
+        <View style={styles.mvpCifras}>
+          <Cifra valor={mvp.points} etiqueta="PTS" />
+          <Cifra valor={mvp.rebounds} etiqueta="REB" />
+          <Cifra valor={mvp.assists} etiqueta="AST" />
+          <Cifra valor={mvp.gameScore.toFixed(1)} etiqueta="VAL" tenue />
         </View>
       </View>
     </Pressable>
+  );
+}
+
+function Cifra({
+  valor,
+  etiqueta,
+  tenue = false,
+}: {
+  valor: string | number;
+  etiqueta: string;
+  tenue?: boolean;
+}) {
+  return (
+    <View style={styles.cifra}>
+      <Text style={[styles.cifraValor, tenue && styles.cifraValorTenue]}>{valor}</Text>
+      <Text style={styles.cifraEtiqueta}>{etiqueta}</Text>
+    </View>
   );
 }
 
@@ -670,10 +767,12 @@ function CuartoChip({
   return (
     <Pressable
       onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: activo }}
       style={({ pressed }) => [
         styles.cuartoChip,
+        pressed && !activo && styles.cuartoChipPressed,
         activo && styles.cuartoChipActivo,
-        pressed && styles.cuartoChipPressed,
       ]}
     >
       <Text style={[styles.cuartoChipTexto, activo && styles.cuartoChipTextoActivo]}>{label}</Text>
@@ -684,6 +783,7 @@ function CuartoChip({
 function TeamBoxScore({
   title,
   logoUrl,
+  color,
   roster,
   enVivo = false,
   porCuarto = false,
@@ -691,6 +791,7 @@ function TeamBoxScore({
 }: {
   title: string;
   logoUrl?: string;
+  color: string;
   roster: GameBoxScoreEntry[];
   enVivo?: boolean;
   porCuarto?: boolean;
@@ -701,20 +802,19 @@ function TeamBoxScore({
   const ordenado = [...roster].sort(
     (a, b) => b.points - a.points || b.minutes - a.minutes,
   );
+  // Un solo formato por tabla: con segundos solo si el dato los trae
+  const conSegundos = roster.some(tieneSegundos);
 
   return (
     <View style={styles.boxScoreSection}>
-      <View style={styles.boxScoreHeader}>
-        {logoUrl && (
-          <Image source={{ uri: logoUrl }} style={styles.boxScoreLogo} contentFit="contain" />
-        )}
-        <Text style={styles.boxScoreTitle}>{title}</Text>
-      </View>
+      <CabeceraEquipo title={title} logoUrl={logoUrl} color={color} />
 
       {/* Cabecera de columnas */}
       <View style={styles.statsHeader}>
-        <Text style={[styles.statsHeaderText, styles.colPlayer]}>Jugador</Text>
-        <View style={styles.colStat} />
+        <Text style={[styles.statsHeaderText, styles.colPlayer, styles.statsHeaderJugador]}>
+          Jugador
+        </Text>
+        <Text style={[styles.statsHeaderText, styles.colMin]}>MIN</Text>
         <Text style={[styles.statsHeaderText, styles.colStat]}>PTS</Text>
         <Text style={[styles.statsHeaderText, styles.colStat]}>REB</Text>
         <Text style={[styles.statsHeaderText, styles.colStat]}>AST</Text>
@@ -723,9 +823,13 @@ function TeamBoxScore({
       {ordenado.map((p) => (
         <Pressable
           key={p.playerId}
-          onPress={() => router.push({ pathname: '/player/[id]', params: { id: p.playerId } })}
-          onLongPress={onDetalle ? () => onDetalle(p) : undefined}
-          delayLongPress={300}
+          accessibilityRole="button"
+          accessibilityLabel={`${p.firstName} ${p.lastName}: ${p.points} puntos, ${p.rebounds} rebotes, ${p.assists} asistencias`}
+          onPress={() =>
+            onDetalle
+              ? onDetalle(p)
+              : router.push({ pathname: '/player/[id]', params: { id: p.playerId } })
+          }
           style={({ pressed }) => [
             styles.playerRow,
             pressed && styles.playerRowPressed,
@@ -736,31 +840,31 @@ function TeamBoxScore({
             <PlayerAvatar
               photoUrl={p.photoUrl}
               initials={`${p.firstName[0] ?? ''}${p.lastName[0] ?? ''}`}
-              size={26}
+              size={30}
             />
             <Text style={styles.playerName} numberOfLines={1}>
               {p.firstName[0]}. {p.lastName}
             </Text>
           </View>
-          <Text style={[styles.statValue, styles.colStat]}>
-            {porCuarto ? '—' : p.minutes > 0 ? formatMinutes(p.minutes) : '-'}
+          <Text style={[styles.statMinutos, styles.colMin]}>
+            {porCuarto ? '—' : p.minutes > 0 ? formatMinutes(p.minutes, conSegundos) : '-'}
           </Text>
           <NumeroVivo
             valor={p.points}
             activo={enVivo}
             colorBase={colors.text}
-            style={[styles.statValue, styles.colStat]}
+            style={[styles.statValue, styles.statPuntos, styles.colStat]}
           />
           <NumeroVivo
             valor={p.rebounds}
             activo={enVivo}
-            colorBase={colors.text}
+            colorBase={colors.textSecondary}
             style={[styles.statValue, styles.colStat]}
           />
           <NumeroVivo
             valor={p.assists}
             activo={enVivo}
-            colorBase={colors.text}
+            colorBase={colors.textSecondary}
             style={[styles.statValue, styles.colStat]}
           />
         </Pressable>
@@ -769,19 +873,27 @@ function TeamBoxScore({
   );
 }
 
-function Banquillo({ jugadores }: { jugadores: GameBoxScoreEntry[] }) {
+function Banquillo({
+  jugadores,
+  onDetalle,
+}: {
+  jugadores: GameBoxScoreEntry[];
+  onDetalle: (jugador: GameBoxScoreEntry) => void;
+}) {
   if (jugadores.length === 0) return null;
+  const conSegundos = jugadores.some(tieneSegundos);
 
   return (
     <View style={styles.banquillo}>
-      <Text style={styles.banquilloTitulo}>Suplentes</Text>
+      <SectionHeader title="Suplentes" count={jugadores.length} />
 
       {jugadores.map((p) => {
         const jugo = p.minutes > 0;
         return (
           <Pressable
             key={p.playerId}
-            onPress={() => router.push({ pathname: '/player/[id]', params: { id: p.playerId } })}
+            accessibilityRole="button"
+            onPress={() => onDetalle(p)}
             style={({ pressed }) => [
               styles.suplenteRow,
               pressed && styles.playerRowPressed,
@@ -799,8 +911,8 @@ function Banquillo({ jugadores }: { jugadores: GameBoxScoreEntry[] }) {
 
             {jugo ? (
               <>
-                <Text style={styles.suplenteMin}>{formatMinutes(p.minutes)}</Text>
-                <Text style={styles.suplenteStat}>{p.points}</Text>
+                <Text style={styles.suplenteMin}>{formatMinutes(p.minutes, conSegundos)}</Text>
+                <Text style={[styles.suplenteStat, styles.statPuntos]}>{p.points}</Text>
                 <Text style={styles.suplenteStat}>{p.rebounds}</Text>
                 <Text style={styles.suplenteStat}>{p.assists}</Text>
               </>
@@ -824,202 +936,382 @@ function VistaTab({
   onPress: () => void;
 }) {
   return (
-    <Pressable onPress={onPress} style={[styles.vistaTab, active && styles.vistaTabActive]}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: active }}
+      style={({ pressed }) => [styles.vistaTab, pressed && !active && styles.vistaTabPressed]}
+    >
       <Text style={[styles.vistaTabText, active && styles.vistaTabTextActive]}>{label}</Text>
+      <View style={[styles.vistaTabLinea, active && styles.vistaTabLineaActiva]} />
     </Pressable>
   );
 }
 
 function TeamToggle({
   label,
+  color,
   active,
   onPress,
 }: {
   label: string;
+  color: string;
   active: boolean;
   onPress: () => void;
 }) {
   return (
-    <Pressable onPress={onPress} style={[styles.teamToggle, active && styles.teamToggleActive]}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      style={({ pressed }) => [
+        styles.teamToggle,
+        pressed && !active && styles.teamTogglePressed,
+        active && { backgroundColor: withAlpha(color, 0.22), borderColor: color },
+      ]}
+    >
       <Text style={[styles.teamToggleText, active && styles.teamToggleTextActive]}>{label}</Text>
     </Pressable>
   );
 }
 
+const FRANJA = 3;
+
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.md },
+  content: { padding: spacing.lg, paddingTop: spacing.sm },
 
-  // Scoreboard
-  scoreboard: {
-    alignItems: 'center',
-    paddingVertical: spacing.xs,
-  },
-  gameDate: {
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
-  },
-  gameStatus: {
-    color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.displayBold,
-    letterSpacing: 1,
-    marginTop: 2,
-  },
-  gameStatusVivo: {
-    color: colors.danger,
-    fontSize: fontSize.sm,
-    letterSpacing: 1.5,
-  },
-  gameReloj: {
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
-    marginTop: 3,
-  },
-  scoreboardRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginTop: spacing.sm,
-    paddingHorizontal: 0,
-    width: '100%',
-    gap: spacing.sm,
-  },
-
-  teamScore: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.xs,
-    borderRadius: radius.sm,
-  },
-  teamScorePressed: {
-    opacity: 0.6,
-  },
-  teamColumn: {
-    alignItems: 'center',
-    gap: spacing.sm,
-    flex: 1,
-    maxWidth: 104,
-  },
-  scoreLogo: {
-    width: 42,
-    height: 42,
-  },
-  teamAbbr: {
-    color: colors.text,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displayBold,
-    letterSpacing: 0.5,
-  },
-  bigScore: {
-    color: colors.textSecondary,
-    fontSize: 22,
-    fontFamily: fontFamily.displayBold,
-    textAlign: 'center',
-  },
-
-  bigScoreWinning: {
-    color: colors.text,
-  },
-  scoreSeparator: {
-    color: colors.textMuted,
-    fontSize: 28,
-    fontFamily: fontFamily.displayBold,
-  },
-
-  // MVP card
-  mvpCard: {
+  // Marcador
+  marcador: {
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: spacing.sm,
-    marginTop: spacing.sm,
-    borderWidth: 2,
-    borderColor: colors.primary,
+    borderRadius: radius.lg,
+    borderCurve: 'continuous',
+    paddingTop: spacing.md,
+    paddingBottom: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    overflow: 'hidden',
+    alignItems: 'center',
   },
-  mvpCardPressed: { opacity: 0.85 },
-  mvpBadge: {
+  franja: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    width: FRANJA,
+  },
+  franjaIzquierda: { left: 0 },
+  franjaDerecha: { right: 0 },
+  marcadorFecha: {
+    ...type.label,
+    fontSize: 12,
+    color: colors.textMuted,
+    marginBottom: spacing.sm,
+  },
+  marcadorFila: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
-    backgroundColor: colors.primary,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-    borderRadius: radius.sm,
-    gap: 4,
-    marginBottom: spacing.xs,
+    alignSelf: 'stretch',
   },
-  mvpBadgeText: {
-    color: colors.background,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.displayBold,
-    letterSpacing: 0.5,
-  },
-  mvpContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  mvpInfo: { flex: 1 },
-  mvpName: {
-    color: colors.text,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displayBold,
-  },
-  mvpStatsRow: {
-    flexDirection: 'row',
+  marcadorCentro: {
     alignItems: 'center',
     gap: spacing.xs,
-    marginTop: spacing.xs,
   },
-  mvpStat: {
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
+  marcadorPuntos: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
-  mvpStatValue: {
-    color: colors.text,
-    fontFamily: fontFamily.displayBold,
+  puntosGrandes: {
+    ...type.score,
+    fontSize: 44,
+    lineHeight: 48,
+    minWidth: 58,
   },
-  mvpStatDot: { color: colors.textMuted },
-  mvpScore: {
-    color: colors.primary,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.displaySemibold,
-    marginTop: spacing.xs,
+  puntosIzquierda: { textAlign: 'right' },
+  puntosDerecha: { textAlign: 'left' },
+  guionGrande: {
+    ...type.score,
+    fontSize: 26,
+    color: colors.textMuted,
+    marginHorizontal: spacing.sm,
+  },
+  horaGrande: {
+    ...type.score,
+    fontSize: 40,
+    lineHeight: 46,
+  },
+  estado: {
+    ...type.label,
+  },
+  estadoVivo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  estadoVivoTexto: {
+    ...type.label,
+    color: colors.live,
+  },
+  equipoMarcador: {
+    flex: 1,
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.md,
+  },
+  equipoMarcadorPressed: {
+    backgroundColor: 'rgba(255,255,255,0.06)',
+  },
+  logoGrandeFondo: {
+    width: 56,
+    height: 56,
+    borderRadius: radius.full,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  logoGrande: { width: 40, height: 40 },
+  logoGrandeTexto: {
+    ...type.teamName,
+  },
+  equipoMarcadorNombre: {
+    ...type.teamName,
+    fontSize: 16,
+    lineHeight: 21,
+    textAlign: 'center',
+    alignSelf: 'stretch',
   },
 
-  // Box score
+  // MVP
+  mvpCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderCurve: 'continuous',
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.lg,
+    marginTop: spacing.sm,
+    overflow: 'hidden',
+  },
+  mvpCardPressed: { backgroundColor: colors.surfaceLight },
+  mvpInfo: { flex: 1, gap: 2 },
+  mvpEtiqueta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  mvpEtiquetaTexto: {
+    ...type.label,
+    fontSize: 12,
+    color: colors.primary,
+  },
+  mvpNombre: {
+    ...type.teamName,
+    fontFamily: fontFamily.bold,
+    fontSize: 19,
+    lineHeight: 24,
+  },
+  mvpCifras: {
+    flexDirection: 'row',
+    gap: spacing.lg,
+    marginTop: 2,
+  },
+  cifra: { alignItems: 'flex-start' },
+  cifraValor: {
+    ...type.stat,
+    fontFamily: fontFamily.bold,
+    fontSize: 20,
+    lineHeight: 24,
+  },
+  cifraValorTenue: { color: colors.textSecondary },
+  cifraEtiqueta: {
+    ...type.label,
+    fontSize: 11,
+    lineHeight: 14,
+    color: colors.textMuted,
+  },
+
+  // Pestañas
+  vistaRow: {
+    flexDirection: 'row',
+    marginTop: spacing.lg,
+    marginBottom: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  vistaTab: {
+    flex: 1,
+    alignItems: 'center',
+    paddingTop: spacing.md,
+    minHeight: 48,
+    justifyContent: 'space-between',
+  },
+  vistaTabPressed: { backgroundColor: colors.surface },
+  vistaTabText: {
+    ...type.label,
+    fontFamily: fontFamily.semibold,
+    fontSize: 15,
+    color: colors.textMuted,
+  },
+  vistaTabTextActive: { color: colors.text },
+  vistaTabLinea: {
+    height: 3,
+    alignSelf: 'stretch',
+    marginHorizontal: spacing.lg,
+    borderTopLeftRadius: 2,
+    borderTopRightRadius: 2,
+    backgroundColor: 'rgba(0,0,0,0)',
+  },
+  vistaTabLineaActiva: { backgroundColor: colors.primary },
+
+  // Selector de equipo (pista)
+  teamToggleRow: {
+    flexDirection: 'row',
+    paddingBottom: spacing.md,
+    gap: spacing.sm,
+  },
+  teamToggle: {
+    flex: 1,
+    minHeight: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0)',
+  },
+  teamTogglePressed: { backgroundColor: colors.surfaceLight },
+  teamToggleText: {
+    ...type.label,
+    fontSize: 15,
+    color: colors.textMuted,
+  },
+  teamToggleTextActive: { color: colors.text },
+
+  // Cuartos
+  cuartosScroll: { flexGrow: 0, flexShrink: 0 },
+  cuartosFila: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingBottom: spacing.md,
+    gap: spacing.sm,
+    alignItems: 'center',
+  },
+  cuartoChip: {
+    minWidth: 52,
+    minHeight: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.full,
+    backgroundColor: colors.surface,
+  },
+  cuartoChipActivo: { backgroundColor: colors.primary },
+  cuartoChipPressed: { backgroundColor: colors.surfaceLight },
+  cuartoChipTexto: {
+    ...type.label,
+    fontSize: 15,
+    color: colors.textSecondary,
+  },
+  // Texto oscuro sobre ámbar: el blanco no tiene contraste suficiente
+  cuartoChipTextoActivo: { color: colors.background },
+
+  // Tablas por equipo
+  boxScoreSection: {
+    marginBottom: spacing.xl,
+  },
+  cabeceraEquipo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  cabeceraBarra: {
+    width: 4,
+    height: 22,
+    borderRadius: 2,
+  },
+  cabeceraLogo: { width: 26, height: 26 },
+  cabeceraTitulo: {
+    ...type.sectionLabel,
+    flexShrink: 1,
+  },
+  statsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  statsHeaderText: {
+    ...type.label,
+    fontSize: 11,
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
+  statsHeaderJugador: { textAlign: 'left' },
+  colPlayer: { flex: 1 },
+  colMin: { width: 52, textAlign: 'center' },
+  colStat: { width: 44, textAlign: 'center' },
+  playerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 48,
+    paddingHorizontal: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  playerRowPressed: { backgroundColor: colors.surface },
+  playerRowDnp: { opacity: 0.4 },
+  playerCol: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  playerName: {
+    fontFamily: fontFamily.semibold,
+    fontSize: 14,
+    color: colors.text,
+    flexShrink: 1,
+  },
+  statMinutos: {
+    ...type.stat,
+    fontFamily: fontFamily.regular,
+    fontSize: 14,
+    color: colors.textMuted,
+  },
+  statValue: {
+    ...type.stat,
+    fontFamily: fontFamily.medium,
+    color: colors.textSecondary,
+  },
+  statPuntos: {
+    fontFamily: fontFamily.bold,
+    color: colors.text,
+  },
+
+  // Plantilla antes del partido
+  lineupRow: {
+    alignItems: 'center',
+  },
   lineupCount: {
+    ...type.label,
     marginLeft: 'auto',
     color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold,
   },
   lineupJersey: {
+    ...type.stat,
     width: 32,
     textAlign: 'center',
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displayBold,
+    fontSize: 14,
+    color: colors.textMuted,
   },
   lineupPosition: {
+    ...type.label,
     width: 44,
     textAlign: 'center',
     color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold,
-  },
-  pistaDetalle: {
-    color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold,
-    marginBottom: spacing.sm,
-  },
-  lineupRow: {
-    alignItems: 'center',
   },
   lineupTextos: {
     flex: 1,
@@ -1031,9 +1323,9 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   lineupLesionTexto: {
-    color: colors.danger,
-    fontSize: 10,
     fontFamily: fontFamily.semibold,
+    fontSize: 11,
+    color: colors.danger,
     flexShrink: 1,
   },
   lineupLesionDuda: {
@@ -1044,218 +1336,52 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     marginLeft: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radius.full,
+    backgroundColor: colors.dangerTint,
   },
   bajasChipTexto: {
+    ...type.label,
+    fontSize: 12,
     color: colors.danger,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.displaySemibold,
   },
-  boxScoreSection: {
-    marginBottom: spacing.md,
-  },
-  boxScoreHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.sm,
-    paddingBottom: spacing.xs,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  boxScoreLogo: { width: 24, height: 24 },
-  boxScoreTitle: {
-    color: colors.text,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displayBold,
-  },
-  statsHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.sm,
-    paddingBottom: spacing.xs,
-  },
-  statsHeaderText: {
-    color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.displayBold,
-    letterSpacing: 0.5,
-  },
-  colPlayer: { flex: 3 },
-  colStat: { flex: 1, textAlign: 'center' },
-  playerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 5,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.sm,
-  },
-  playerRowPressed: { backgroundColor: colors.surface },
-  playerRowDnp: { opacity: 0.4 },
-  playerCol: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  playerName: {
-    color: colors.text,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
-    flex: 1,
-  },
-  statValue: {
-    color: colors.text,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
-  },
-  teamBlock: {
-    alignItems: 'center',
-    gap: spacing.xs,
-    flex: 1,
-    maxWidth: 120,
-  },
-  teamCard: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.sm,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    width: '100%',
-  },
-  teamCardPressed: {
-    opacity: 0.7,
-    borderColor: colors.primary,
-  },
-  scoresCenter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.md,
-  },
+
+  // Banquillo (pista)
   banquillo: {
-    marginTop: spacing.lg,
-  },
-  banquilloTitulo: {
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
-    marginBottom: spacing.sm,
+    marginTop: spacing.xl,
   },
   suplenteRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderBottomWidth: 1,
+    minHeight: 48,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
   suplenteNombre: {
     flex: 1,
+    fontFamily: fontFamily.semibold,
+    fontSize: 14,
     color: colors.text,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
   },
   suplenteMin: {
+    ...type.stat,
     width: 48,
     textAlign: 'right',
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
     fontFamily: fontFamily.regular,
+    fontSize: 14,
+    color: colors.textMuted,
   },
   suplenteStat: {
-    width: 30,
+    ...type.stat,
+    width: 32,
     textAlign: 'right',
-    color: colors.text,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
+    fontFamily: fontFamily.medium,
+    color: colors.textSecondary,
   },
   suplenteDnp: {
+    ...type.caption,
     color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.regular,
-  },
-  vistaRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginTop: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  vistaTab: {
-    flex: 1,
-    paddingVertical: 6,
-    borderRadius: radius.full,
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  vistaTabActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  vistaTabText: {
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
-  },
-  vistaTabTextActive: { color: colors.background },
-
-  cuartosScroll: { flexGrow: 0, flexShrink: 0 },
-  cuartosFila: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
-    paddingBottom: spacing.sm,
-    gap: 6,
-    alignItems: 'center',
-  },
-  cuartoChip: {
-    minWidth: 62,
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: 10,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  cuartoChipActivo: { backgroundColor: colors.primary, borderColor: colors.primary },
-  cuartoChipPressed: { opacity: 0.6 },
-  cuartoChipTexto: {
-    color: colors.textSecondary,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displaySemibold,
-  },
-  cuartoChipTextoActivo: { color: colors.background },
-  teamToggleRow: {
-    flexDirection: 'row',
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.sm,
-    gap: spacing.sm,
-  },
-  teamToggle: {
-    flex: 1,
-    paddingVertical: 5,
-    paddingHorizontal: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.full,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  teamToggleActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  teamToggleText: {
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
-    letterSpacing: 0.5,
-  },
-  teamToggleTextActive: {
-    color: colors.text,
   },
 });
