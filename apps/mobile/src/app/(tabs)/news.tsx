@@ -20,10 +20,10 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useNovedades } from '@/hooks/useNews';
-import { estadoLesion, tituloLesion } from '@/constants/injuries';
+import { esBaja, estadoLesion, tituloLesion } from '@/constants/injuries';
 import { sentidoMovimiento, tipoMovimiento } from '@/constants/movements';
 import { formatRelative } from '@/lib/format';
-import { colors, fontFamily, fontSize, radius, spacing } from '@/constants/theme';
+import { colors, fontFamily, radius, spacing, type } from '@/constants/theme';
 import type { FeedEntry, FeedKind } from '@/types/domain';
 
 /**
@@ -61,7 +61,9 @@ export default function NewsScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.topBar}>
-        <Text style={styles.title}>Novedades</Text>
+        <Text style={styles.title} accessibilityRole="header">
+          Novedades
+        </Text>
         <SearchButton />
       </View>
 
@@ -75,7 +77,13 @@ export default function NewsScreen() {
           <Pressable
             key={f.label}
             onPress={() => setFiltro(f.kind)}
-            style={[styles.chip, filtro === f.kind && styles.chipActive]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: filtro === f.kind }}
+            style={({ pressed }) => [
+              styles.chip,
+              pressed && filtro !== f.kind && styles.chipPressed,
+              filtro === f.kind && styles.chipActive,
+            ]}
           >
             <Text style={[styles.chipText, filtro === f.kind && styles.chipTextActive]}>
               {f.label}
@@ -116,7 +124,11 @@ export default function NewsScreen() {
             colors={[colors.primary]}
           />
         }
-        renderItem={({ item }) => <FilaNovedad entry={item} />}
+        renderItem={({ item, index }) => (
+          <View style={index > 0 && styles.conLinea}>
+            <FilaNovedad entry={item} />
+          </View>
+        )}
       />
     </SafeAreaView>
   );
@@ -138,6 +150,7 @@ function NoticiaRow({ entry }: { entry: FeedEntry }) {
   return (
     <Pressable
       disabled={!abrible}
+      accessibilityRole={abrible ? 'link' : undefined}
       onPress={() => {
         if (entry.link) {
           openBrowserAsync(entry.link, {
@@ -145,7 +158,7 @@ function NoticiaRow({ entry }: { entry: FeedEntry }) {
           });
         }
       }}
-      style={({ pressed }) => [styles.card, pressed && abrible && styles.cardPressed]}
+      style={({ pressed }) => [styles.fila, pressed && abrible && styles.filaPressed]}
     >
       <View style={styles.noticiaFila}>
         <View style={styles.noticiaTexto}>
@@ -157,20 +170,12 @@ function NoticiaRow({ entry }: { entry: FeedEntry }) {
               {entry.detail}
             </Text>
           ) : null}
+          <Text style={styles.fecha}>ESPN · {formatRelative(entry.happenedAt)}</Text>
         </View>
 
         {entry.imageUrl ? (
           <Image source={{ uri: entry.imageUrl }} style={styles.noticiaImagen} contentFit="cover" />
         ) : null}
-      </View>
-
-      <View style={styles.meta}>
-        <View style={styles.fuente}>
-          <Ionicons name="newspaper" size={12} color={colors.secondary} />
-          <Text style={styles.fuenteTexto}>ESPN</Text>
-        </View>
-        <Text style={styles.fecha}>{formatRelative(entry.happenedAt)}</Text>
-        {abrible ? <Ionicons name="open-outline" size={14} color={colors.textMuted} /> : null}
       </View>
     </Pressable>
   );
@@ -182,16 +187,21 @@ function NoticiaRow({ entry }: { entry: FeedEntry }) {
 
 function LesionRow({ entry }: { entry: FeedEntry }) {
   const abrible = !!entry.playerId;
+  const estado = estadoLesion(entry.subtitle);
+  const lugar = [tituloLesion(entry.injuryType, entry.injurySide), entry.team?.abbreviation]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <Pressable
       disabled={!abrible}
+      accessibilityRole={abrible ? 'button' : undefined}
       onPress={() => {
         if (entry.playerId) {
           router.push({ pathname: '/player/[id]', params: { id: entry.playerId } });
         }
       }}
-      style={({ pressed }) => [styles.card, pressed && abrible && styles.cardPressed]}
+      style={({ pressed }) => [styles.fila, pressed && abrible && styles.filaPressed]}
     >
       <View style={styles.filaPrincipal}>
         <PlayerAvatar photoUrl={entry.photoUrl} initials={iniciales(entry.title)} size={40} />
@@ -200,31 +210,22 @@ function LesionRow({ entry }: { entry: FeedEntry }) {
           <Text style={styles.nombre} numberOfLines={1}>
             {entry.title}
           </Text>
-          <View style={styles.subLinea}>
-            <Ionicons name="medkit" size={13} color={colors.danger} />
-            <Text style={styles.subTexto} numberOfLines={1}>
-              {tituloLesion(entry.injuryType, entry.injurySide)}
-            </Text>
-          </View>
+          <Text style={styles.subTexto} numberOfLines={1}>
+            {lugar}
+          </Text>
         </View>
 
-        {entry.team ? (
-          <TeamLogo
-            logoUrl={entry.team.logoUrl}
-            abbreviation={entry.team.abbreviation}
-            size={28}
-          />
-        ) : null}
-
-        {entry.subtitle ? (
-          <View style={styles.badgeLesion}>
-            <Text style={styles.badgeLesionTexto}>{estadoLesion(entry.subtitle)}</Text>
-          </View>
-        ) : null}
-      </View>
-
-      <View style={styles.meta}>
-        <Text style={styles.fecha}>{formatRelative(entry.happenedAt)}</Text>
+        <View style={styles.lateral}>
+          {estado ? (
+            // Baja en rojo; día a día, duda y el resto en ámbar
+            <Text
+              style={[styles.estado, esBaja(entry.subtitle) ? styles.estadoBaja : styles.estadoDuda]}
+            >
+              {estado}
+            </Text>
+          ) : null}
+          <Text style={styles.fecha}>{formatRelative(entry.happenedAt)}</Text>
+        </View>
       </View>
     </Pressable>
   );
@@ -243,6 +244,7 @@ function MovimientoRow({ entry }: { entry: FeedEntry }) {
   return (
     <Pressable
       disabled={!abrible}
+      accessibilityRole={abrible ? 'button' : undefined}
       onPress={() => {
         if (alTraspaso && entry.dealId) {
           router.push({ pathname: '/deal/[id]', params: { id: entry.dealId } });
@@ -250,7 +252,7 @@ function MovimientoRow({ entry }: { entry: FeedEntry }) {
           router.push({ pathname: '/player/[id]', params: { id: entry.playerId } });
         }
       }}
-      style={({ pressed }) => [styles.card, pressed && abrible && styles.cardPressed]}
+      style={({ pressed }) => [styles.fila, pressed && abrible && styles.filaPressed]}
     >
       <View style={styles.filaPrincipal}>
         {entry.playerName ? (
@@ -266,32 +268,27 @@ function MovimientoRow({ entry }: { entry: FeedEntry }) {
             {entry.title}
           </Text>
           <View style={styles.equipos}>
-            {desde ? (
-              <TeamLogo logoUrl={desde.logoUrl} abbreviation={desde.abbreviation} size={20} />
-            ) : (
-              <Text style={styles.sinOrigen}>—</Text>
+            {desde && (
+              <>
+                <TeamLogo logoUrl={desde.logoUrl} abbreviation={desde.abbreviation} size={18} />
+                <Text style={styles.subTexto}>{desde.abbreviation}</Text>
+              </>
             )}
-            <Ionicons name="arrow-forward" size={13} color={colors.textMuted} />
-            {hasta ? (
-              <TeamLogo logoUrl={hasta.logoUrl} abbreviation={hasta.abbreviation} size={20} />
-            ) : (
-              <Text style={styles.sinOrigen}>—</Text>
+            {/* La flecha solo con origen y destino: una firma es solo el equipo nuevo */}
+            {desde && hasta && <Ionicons name="arrow-forward" size={13} color={colors.textMuted} />}
+            {hasta && (
+              <>
+                <TeamLogo logoUrl={hasta.logoUrl} abbreviation={hasta.abbreviation} size={18} />
+                <Text style={styles.subTexto}>{hasta.abbreviation}</Text>
+              </>
             )}
           </View>
         </View>
 
-        {entry.subtitle ? (
-          <View style={[styles.badge, entry.subtitle === 'Trade' && styles.badgeTrade]}>
-            <Text style={styles.badgeTexto}>{tipoMovimiento(entry.subtitle)}</Text>
-          </View>
-        ) : null}
-      </View>
-
-      <View style={styles.meta}>
-        <Text style={styles.fecha}>{formatRelative(entry.happenedAt)}</Text>
-        {alTraspaso ? (
-          <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
-        ) : null}
+        <View style={styles.lateral}>
+          {entry.subtitle ? <Text style={styles.tipo}>{tipoMovimiento(entry.subtitle)}</Text> : null}
+          <Text style={styles.fecha}>{formatRelative(entry.happenedAt)}</Text>
+        </View>
       </View>
     </Pressable>
   );
@@ -308,141 +305,103 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
-    paddingBottom: spacing.sm,
+    paddingBottom: spacing.md,
   },
   title: {
-    color: colors.text,
-    fontSize: fontSize.xxl,
-    fontFamily: fontFamily.displayBold,
+    ...type.screenTitle,
   },
 
   chipsScroll: { flexGrow: 0, flexShrink: 0 },
   chips: {
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,
     gap: spacing.sm,
     alignItems: 'center',
   },
   chip: {
+    minHeight: 36,
+    justifyContent: 'center',
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
     borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chipPressed: { backgroundColor: colors.surfaceLight },
+  chipActive: { backgroundColor: colors.primary },
   chipText: {
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.semibold,
+    ...type.label,
+    fontSize: 14,
   },
-  chipTextActive: { color: colors.background },
+  // Texto oscuro sobre ámbar: el blanco no tiene contraste suficiente
+  chipTextActive: { color: colors.background, fontFamily: fontFamily.semibold },
 
-  list: { paddingHorizontal: spacing.md, paddingBottom: spacing.xl, gap: spacing.sm },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
+  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
+  conLinea: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
   },
-  cardPressed: { opacity: 0.75 },
+  fila: {
+    paddingVertical: spacing.md,
+  },
+  filaPressed: { backgroundColor: colors.surface },
 
   noticiaFila: { flexDirection: 'row', gap: spacing.md },
-  noticiaTexto: { flex: 1 },
+  noticiaTexto: { flex: 1, gap: spacing.xs },
   noticiaTitular: {
     color: colors.text,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displaySemibold,
-    lineHeight: 20,
+    fontSize: 16,
+    fontFamily: fontFamily.semibold,
+    lineHeight: 22,
   },
   noticiaResumen: {
-    color: colors.textMuted,
-    fontSize: fontSize.sm,
+    ...type.caption,
     fontFamily: fontFamily.regular,
     lineHeight: 18,
-    marginTop: spacing.xs,
   },
   noticiaImagen: {
-    width: 78,
-    height: 78,
+    width: 76,
+    height: 76,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceLight,
   },
 
   filaPrincipal: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  centro: { flex: 1, gap: 3 },
+  centro: { flex: 1, gap: 2 },
   nombre: {
-    color: colors.text,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displaySemibold,
+    ...type.teamName,
+    fontSize: 16,
   },
-  subLinea: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   subTexto: {
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
+    ...type.caption,
     fontFamily: fontFamily.regular,
   },
   equipos: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  sinOrigen: {
-    color: colors.textMuted,
-    fontSize: fontSize.md,
-    width: 20,
-    textAlign: 'center',
-  },
   iconoDraft: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: colors.surfaceLight,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
 
-  badge: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surfaceLight,
-  },
-  badgeTrade: { backgroundColor: colors.primaryDark },
-  badgeTexto: {
-    color: colors.text,
-    fontSize: fontSize.xs,
+  lateral: { alignItems: 'flex-end', gap: 2 },
+  estado: {
+    fontSize: 13,
     fontFamily: fontFamily.semibold,
   },
-  badgeLesion: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-    borderRadius: radius.sm,
-    backgroundColor: colors.danger,
-    minWidth: 72,
-    alignItems: 'center',
-  },
-  badgeLesionTexto: {
-    color: colors.text,
-    fontSize: fontSize.xs,
+  estadoBaja: { color: colors.danger },
+  estadoDuda: { color: colors.warning },
+  tipo: {
+    ...type.label,
     fontFamily: fontFamily.semibold,
-  },
-
-  meta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  fuente: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  fuenteTexto: {
-    color: colors.secondary,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold,
+    color: colors.textSecondary,
   },
   fecha: {
-    color: colors.textMuted,
-    fontSize: fontSize.xs,
+    ...type.caption,
+    fontSize: 12,
     fontFamily: fontFamily.regular,
+    color: colors.textMuted,
   },
 });
