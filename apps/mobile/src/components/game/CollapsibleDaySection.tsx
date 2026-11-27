@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { GameCard } from '@/components/game/GameCard';
 import { formatShortDate } from '@/lib/format';
 import type { Game } from '@/types/domain';
-import { colors, fontSize, fontFamily, radius, spacing } from '@/constants/theme';
+import { colors, radius, spacing, type } from '@/constants/theme';
 
 type Props = {
   date: Date;
@@ -26,6 +26,8 @@ export function CollapsibleDaySection({
     <Animated.View style={styles.container} layout={LinearTransition.duration(250)}>
       <Pressable
         onPress={() => setExpanded(!expanded)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded }}
         style={({ pressed }) => [styles.header, pressed && styles.headerPressed]}
       >
         <View style={styles.headerLeft}>
@@ -49,8 +51,8 @@ export function CollapsibleDaySection({
           exiting={FadeOut.duration(150)}
           style={styles.gamesList}
         >
-          {games.map((g, i) => (
-            <GameCard key={g.id} game={g} index={i} probHome={probabilidades?.[g.id]} />
+          {games.map((g) => (
+            <GameCard key={g.id} game={g} probHome={probabilidades?.[g.id]} />
           ))}
         </Animated.View>
       )}
@@ -67,14 +69,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     backgroundColor: colors.surface,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
+    minHeight: 48,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+    borderCurve: 'continuous',
   },
   headerPressed: {
-    opacity: 0.7,
+    backgroundColor: colors.surfaceLight,
   },
   headerLeft: {
     flexDirection: 'row',
@@ -82,14 +83,11 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   dateLabel: {
-    color: colors.text,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displaySemibold,
-    textTransform: 'capitalize',
+    ...type.teamName,
   },
   gameCount: {
+    ...type.caption,
     color: colors.textMuted,
-    fontSize: fontSize.sm,
   },
   gamesList: {
     marginTop: spacing.sm,

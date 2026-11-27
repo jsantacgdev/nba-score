@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
-import { colors, fontSize, fontFamily, spacing } from '@/constants/theme';
+import { colors, fontSize, spacing, type } from '@/constants/theme';
 
 type IoniconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -45,23 +45,22 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   iconWrapper: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+    width: 72,
+    height: 72,
+    borderRadius: 36,
     backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   title: {
-    color: colors.text,
-    fontSize: fontSize.lg,
-    fontFamily: fontFamily.displayBold,
+    ...type.sectionLabel,
+    fontSize: 20,
+    lineHeight: 24,
     textAlign: 'center',
   },
   titleCompact: {
-    fontSize: fontSize.md,
+    fontSize: 17,
+    lineHeight: 20,
   },
   message: {
     color: colors.textMuted,

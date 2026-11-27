@@ -1,31 +1,46 @@
 // apps/mobile/src/constants/theme.ts
-import { Platform } from 'react-native';
+//
+// Identidad "retransmisión": negro profundo, ámbar vivo, rojo de directo y
+// cifras condensadas grandes. Única fuente de valores visuales de la app.
+import type { TextStyle } from 'react-native';
 
 export const colors = {
-  background: '#0E1117',
-  surface: '#1F242E', // subido de '#1A1D24'
-  surfaceLight: '#2A3140', // subido de '#252932'
+  background: '#090A0D',
+  surface: '#15181E',
+  surfaceLight: '#1E222A',
 
-  border: '#363B45', // subido de '#2A2F38'
-  borderStrong: '#454C58', // subido de '#3A4049'
+  border: '#262B34',
+  borderStrong: '#363C47',
 
-  // Primary (ámbar quemado)
-  primary: '#E89154',
-  primaryDark: '#C77439',
-  primaryLight: '#F0A876',
+  // Primary (ámbar)
+  primary: '#FF8C42',
+  primaryDark: '#E0702A',
+  primaryLight: '#FFB07A',
 
   // Secondary (azul acero)
   secondary: '#5A8FB8',
 
   // Texto
-  text: '#E8E6E1',
-  textSecondary: '#A8A8A0',
-  textMuted: '#6B6E78',
+  text: '#F4F2ED',
+  textSecondary: '#A9ADB6',
+  textMuted: '#6E737D',
 
   // Semánticos
-  success: '#5DAB85',
-  warning: '#D9B056',
-  danger: '#D16464',
+  success: '#4CC38A',
+  warning: '#F2C14E',
+  danger: '#FF4D5A',
+  /** Rojo de "en directo": insignias, puntos y bordes de partidos en juego. */
+  live: '#FF3B4A',
+
+  // Fondos translúcidos de los semánticos (chips, avisos, filas marcadas)
+  primaryTint: 'rgba(255, 140, 66, 0.14)',
+  successTint: 'rgba(76, 195, 138, 0.16)',
+  warningTint: 'rgba(242, 193, 78, 0.16)',
+  dangerTint: 'rgba(255, 77, 90, 0.14)',
+  liveTint: 'rgba(255, 59, 74, 0.14)',
+
+  /** Velo bajo modales y hojas. */
+  scrim: 'rgba(0, 0, 0, 0.6)',
 
   // Sombras
   shadow: 'rgba(0, 0, 0, 0.5)',
@@ -74,8 +89,79 @@ export const fontFamily = {
   bold: 'Inter_700Bold',
   heavy: 'Inter_800ExtraBold',
 
-  // Texts
+  // Titulares (en retirada: las pantallas rediseñadas usan condensed*)
   displayMedium: 'Sora_500Medium',
   displaySemibold: 'Sora_600SemiBold',
   displayBold: 'Sora_700Bold',
+
+  // Marcadores, titulares y etiquetas de retransmisión
+  condensedSemibold: 'BarlowCondensed_600SemiBold',
+  condensedBold: 'BarlowCondensed_700Bold',
+  condensedHeavy: 'BarlowCondensed_800ExtraBold',
 };
+
+/** Cifras de ancho fijo: el marcador no baila cuando cambian los puntos. */
+const tabular: TextStyle['fontVariant'] = ['tabular-nums'];
+
+/**
+ * Estilos de texto con nombre. Las pantallas rediseñadas usan estos en vez
+ * de combinar fontSize + fontFamily a mano.
+ */
+export const type = {
+  /** Marcador principal de una tarjeta de partido. */
+  score: {
+    fontFamily: fontFamily.condensedHeavy,
+    fontSize: 38,
+    lineHeight: 40,
+    fontVariant: tabular,
+    color: colors.text,
+  },
+  /** Título de pantalla: "PARTIDOS". */
+  screenTitle: {
+    fontFamily: fontFamily.condensedHeavy,
+    fontSize: 34,
+    lineHeight: 36,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+    color: colors.text,
+  },
+  /** Cabecera de sección: "EN VIVO", "FINALIZADOS". */
+  sectionLabel: {
+    fontFamily: fontFamily.condensedBold,
+    fontSize: 16,
+    lineHeight: 20,
+    letterSpacing: 1.5,
+    textTransform: 'uppercase',
+    color: colors.text,
+  },
+  /** Nombre de equipo en marcadores. */
+  teamName: {
+    fontFamily: fontFamily.condensedBold,
+    fontSize: 17,
+    lineHeight: 20,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+    color: colors.text,
+  },
+  /** Etiqueta corta de estado: "FINAL", "Q3 · 4:12", "02:30". */
+  label: {
+    fontFamily: fontFamily.condensedBold,
+    fontSize: 14,
+    lineHeight: 17,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    color: colors.textSecondary,
+  },
+  body: {
+    fontFamily: fontFamily.regular,
+    fontSize: 15,
+    lineHeight: 21,
+    color: colors.text,
+  },
+  caption: {
+    fontFamily: fontFamily.medium,
+    fontSize: 13,
+    lineHeight: 17,
+    color: colors.textSecondary,
+  },
+} as const satisfies Record<string, TextStyle>;

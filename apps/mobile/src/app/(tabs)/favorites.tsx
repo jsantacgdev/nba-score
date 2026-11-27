@@ -170,8 +170,8 @@ export default function FavoritesScreen() {
                 {upcoming.length > 0 && (
                   <View style={styles.section}>
                     <Text style={styles.sectionTitle}>Próximos partidos</Text>
-                    {upcoming.map((g, i) => (
-                      <GameCard key={g.id} game={g} index={i} showDate />
+                    {upcoming.map((g) => (
+                      <GameCard key={g.id} game={g} showDate />
                     ))}
                   </View>
                 )}
@@ -180,8 +180,8 @@ export default function FavoritesScreen() {
                 {past.length > 0 && (
                   <View style={styles.section}>
                     <Text style={styles.sectionTitle}>Últimos partidos</Text>
-                    {past.map((g, i) => (
-                      <GameCard key={g.id} game={g} index={i} showDate />
+                    {past.map((g) => (
+                      <GameCard key={g.id} game={g} showDate />
                     ))}
                   </View>
                 )}
