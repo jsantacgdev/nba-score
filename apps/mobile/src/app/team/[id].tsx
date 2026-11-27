@@ -35,7 +35,8 @@ import { getPositionName } from '@/constants/positions';
 import { tipoMovimiento } from '@/constants/movements';
 import { esBaja, estadoLesion, tituloLesion } from '@/constants/injuries';
 import { usePaddingInferior } from '@/hooks/useBottomInset';
-import { colors, fontFamily, fontSize, radius, spacing } from '@/constants/theme';
+import { colors, fontFamily, radius, spacing, type } from '@/constants/theme';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import type {
   Game,
   PlayerInjury,
@@ -111,11 +112,8 @@ export default function TeamDetailScreen() {
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          title: team?.fullName ?? 'Equipo',
-        }}
-      />
+      {/* Sin título: el nombre ya va en grande en la cabecera */}
+      <Stack.Screen options={{ title: '' }} />
 
       {activeTab === 'roster' ? (
         <FlatList
@@ -141,7 +139,7 @@ export default function TeamDetailScreen() {
               />
               <TeamPalmares titles={palmares} />
               <TabSwitcher activeTab={activeTab} onChange={setActiveTab} />
-              <Text style={styles.sectionTitle}>Plantilla {activeSeason ?? ''}</Text>
+              {rosterRows.some((p) => (p.gamesPlayed ?? 0) > 0) && <CabeceraPlantilla />}
               {rosterRows.length === 0 && (
                 <Text style={styles.emptyText}>
                   No hay plantilla registrada para esta temporada.
@@ -190,18 +188,18 @@ export default function TeamDetailScreen() {
 
               {upcomingGames.length > 0 && (
                 <View style={styles.gamesSection}>
-                  <Text style={styles.sectionTitle}>Próximos partidos</Text>
+                  <SectionHeader title="Próximos partidos" />
                   {upcomingGames.map((g) => (
-                    <CompactGameRow key={g.id} game={g} />
+                    <CompactGameRow key={g.id} game={g} equipoId={teamId} />
                   ))}
                 </View>
               )}
 
               {pastGames.length > 0 && (
                 <View style={styles.gamesSection}>
-                  <Text style={styles.sectionTitle}>Partidos anteriores</Text>
+                  <SectionHeader title="Partidos anteriores" />
                   {pastGames.map((g) => (
-                    <CompactGameRow key={g.id} game={g} />
+                    <CompactGameRow key={g.id} game={g} equipoId={teamId} />
                   ))}
                 </View>
               )}
@@ -331,23 +329,23 @@ function TeamHeader({
 
   return (
     <View style={styles.header}>
-      <TeamLogo logoUrl={team.logoUrl} abbreviation={team.abbreviation} size={100} />
-      <Text style={styles.teamCity}>{team.city}</Text>
-      <Text style={styles.teamName}>{team.name}</Text>
+      <TeamLogo logoUrl={team.logoUrl} abbreviation={team.abbreviation} size={88} />
+      <Text style={styles.teamName} accessibilityRole="header">
+        {team.name}
+      </Text>
+      <Text style={styles.teamMeta}>
+        {team.city} · {team.conference === 'East' ? 'Conferencia Este' : 'Conferencia Oeste'}
+      </Text>
 
-      <SeasonButton
-        season={season}
-        onPress={onOpenPicker}
-        wonChampionship={actual?.wonChampionship}
-      />
-
-      <View style={styles.headerMeta}>
-        <View style={styles.conferenceBadge}>
-          <Text style={styles.conferenceBadgeText}>
-            {team.conference === 'East' ? 'Conferencia Este' : 'Conferencia Oeste'}
-          </Text>
+      <View style={styles.headerAcciones}>
+        <SeasonButton
+          season={season}
+          onPress={onOpenPicker}
+          wonChampionship={actual?.wonChampionship}
+        />
+        <View style={styles.favorito}>
+          <FavoriteTeamButton teamId={team.id} size={22} />
         </View>
-        <FavoriteTeamButton teamId={team.id} size={28} />
       </View>
     </View>
   );
@@ -369,71 +367,75 @@ function TeamPalmares({ titles }: { titles?: TeamTitle[] }) {
 
   return (
     <View style={styles.palmaresCard}>
-      <Text style={styles.palmaresTitle}>Palmarés</Text>
-      <View style={styles.palmaresRow}>
-        {grupos.map(([competition, lista]) => {
-          const anios = lista.map((t) => t.year).sort((a, b) => a - b);
-          return (
-            <View key={competition} style={styles.palmaresGroup}>
-              <View style={styles.palmaresHead}>
-                <Trophy
-                  award={competition === 'nba' ? 'champion' : 'nba_cup'}
-                  season={lista[0]?.season ?? ''}
-                  seasons={anios.map(String)}
-                  size={44}
-                />
-                <Text style={styles.palmaresCount}>x{lista.length}</Text>
-              </View>
-              <Text style={styles.palmaresYears}>{anios.join(', ')}</Text>
+      {grupos.map(([competition, lista]) => {
+        const anios = lista.map((t) => t.year).sort((a, b) => a - b);
+        const n = lista.length;
+        const titulo =
+          competition === 'nba'
+            ? n === 1
+              ? 'Campeón de la NBA'
+              : `${n} títulos de la NBA`
+            : n === 1
+              ? 'Copa NBA'
+              : `${n} Copas NBA`;
+        return (
+          <View key={competition} style={styles.palmaresGrupo}>
+            <Trophy
+              award={competition === 'nba' ? 'champion' : 'nba_cup'}
+              season={lista[0]?.season ?? ''}
+              seasons={anios.map(String)}
+              size={40}
+            />
+            <View style={styles.palmaresTextos}>
+              <Text style={styles.palmaresTitulo}>{titulo}</Text>
+              <Text style={styles.palmaresAnios}>{anios.join(', ')}</Text>
             </View>
-          );
-        })}
-      </View>
+          </View>
+        );
+      })}
     </View>
   );
 }
 
+const PESTANAS: { key: Tab; label: string }[] = [
+  { key: 'roster', label: 'Plantilla' },
+  { key: 'games', label: 'Partidos' },
+  { key: 'movements', label: 'Traspasos' },
+  { key: 'salary', label: 'Salarios' },
+];
+
 function TabSwitcher({ activeTab, onChange }: { activeTab: Tab; onChange: (t: Tab) => void }) {
   return (
-    <View style={styles.tabSwitcher}>
-      <Pressable
-        onPress={() => onChange('roster')}
-        style={[styles.tabButton, activeTab === 'roster' && styles.tabButtonActive]}
-      >
-        <Text style={[styles.tabButtonText, activeTab === 'roster' && styles.tabButtonTextActive]}>
-          Plantilla
-        </Text>
-      </Pressable>
-      <Pressable
-        onPress={() => onChange('games')}
-        style={[styles.tabButton, activeTab === 'games' && styles.tabButtonActive]}
-      >
-        <Text style={[styles.tabButtonText, activeTab === 'games' && styles.tabButtonTextActive]}>
-          Partidos
-        </Text>
-      </Pressable>
-      <Pressable
-        onPress={() => onChange('movements')}
-        style={[styles.tabButton, activeTab === 'movements' && styles.tabButtonActive]}
-      >
-        <Text
-          style={[styles.tabButtonText, activeTab === 'movements' && styles.tabButtonTextActive]}
-          numberOfLines={1}
-        >
-          Traspasos
-        </Text>
-      </Pressable>
-      <Pressable
-        onPress={() => onChange('salary')}
-        style={[styles.tabButton, activeTab === 'salary' && styles.tabButtonActive]}
-      >
-        <Text
-          style={[styles.tabButtonText, activeTab === 'salary' && styles.tabButtonTextActive]}
-          numberOfLines={1}
-        >
-          Salarial
-        </Text>
-      </Pressable>
+    <View style={styles.tabs} accessibilityRole="tablist">
+      {PESTANAS.map((p) => {
+        const activa = activeTab === p.key;
+        return (
+          <Pressable
+            key={p.key}
+            onPress={() => onChange(p.key)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activa }}
+            style={({ pressed }) => [styles.tab, pressed && !activa && styles.tabPressed]}
+          >
+            <Text style={[styles.tabTexto, activa && styles.tabTextoActivo]} numberOfLines={1}>
+              {p.label}
+            </Text>
+            <View style={[styles.tabLinea, activa && styles.tabLineaActiva]} />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Cabecera de columnas de la plantilla. */
+function CabeceraPlantilla() {
+  return (
+    <View style={styles.plantillaCabecera}>
+      <Text style={[styles.plantillaCabeceraTexto, styles.colJugador]}>Jugador</Text>
+      <Text style={[styles.plantillaCabeceraTexto, styles.colCifra]}>PTS</Text>
+      <Text style={[styles.plantillaCabeceraTexto, styles.colCifra]}>REB</Text>
+      <Text style={[styles.plantillaCabeceraTexto, styles.colCifra]}>AST</Text>
     </View>
   );
 }
@@ -451,19 +453,12 @@ function TeamMovementRow({ entry }: { entry: TeamMovement }) {
   return (
     <Pressable
       disabled={!abrible}
+      accessibilityRole={abrible ? 'button' : undefined}
       onPress={() =>
         entry.dealId && router.push({ pathname: '/deal/[id]', params: { id: entry.dealId } })
       }
       style={({ pressed }) => [styles.movRow, pressed && abrible && styles.movRowPressed]}
     >
-      <View style={[styles.movFlecha, entra ? styles.movEntra : styles.movSale]}>
-        <Ionicons
-          name={entra ? 'arrow-down' : 'arrow-up'}
-          size={14}
-          color={entra ? colors.success : colors.danger}
-        />
-      </View>
-
       {esDraft ? (
         <View style={styles.movDraft}>
           <Ionicons name="document-text-outline" size={16} color={colors.textSecondary} />
@@ -472,7 +467,7 @@ function TeamMovementRow({ entry }: { entry: TeamMovement }) {
         <PlayerAvatar
           photoUrl={entry.photoUrl}
           initials={iniciales(entry.playerName ?? '?')}
-          size={32}
+          size={36}
         />
       )}
 
@@ -480,25 +475,27 @@ function TeamMovementRow({ entry }: { entry: TeamMovement }) {
         <Text style={styles.movNombre} numberOfLines={1}>
           {esDraft ? 'Elección de draft' : entry.playerName}
         </Text>
-        <View style={styles.movMeta}>
-          <Text style={styles.movMetaTexto}>
-            {formatDateDMY(entry.date)} · {tipoMovimiento(entry.type)}
-          </Text>
-        </View>
+        <Text style={styles.movMetaTexto}>
+          {tipoMovimiento(entry.type)} · {formatDateDMY(entry.date)}
+        </Text>
       </View>
 
-      {entry.otherTeam && (
-        <View style={styles.movOtro}>
-          <Text style={styles.movOtroTexto}>{entra ? 'de' : 'a'}</Text>
-          <TeamLogo
-            logoUrl={entry.otherTeam.logoUrl}
-            abbreviation={entry.otherTeam.abbreviation}
-            size={22}
-          />
-        </View>
-      )}
-
-      {abrible && <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />}
+      {/* Llega o se va: la dirección es el dato, en verde o en rojo */}
+      <View style={styles.movOtro}>
+        <Text style={[styles.movSentido, entra ? styles.movEntra : styles.movSale]}>
+          {entra ? 'Llega' : 'Sale'}
+        </Text>
+        {entry.otherTeam && (
+          <>
+            <Text style={styles.movOtroTexto}>{entra ? 'de' : 'a'}</Text>
+            <TeamLogo
+              logoUrl={entry.otherTeam.logoUrl}
+              abbreviation={entry.otherTeam.abbreviation}
+              size={20}
+            />
+          </>
+        )}
+      </View>
     </Pressable>
   );
 }
@@ -524,10 +521,10 @@ function tramoSalarial(datos: TeamSalary): { etiqueta: string; color: string } {
     return { etiqueta: 'Sobre el primer apron', color: colors.danger };
   }
   if (datos.luxuryTax && n >= datos.luxuryTax) {
-    return { etiqueta: 'En impuesto de lujo', color: colors.primary };
+    return { etiqueta: 'En impuesto de lujo', color: colors.warning };
   }
   if (datos.salaryCap && n >= datos.salaryCap) {
-    return { etiqueta: 'Sobre el tope salarial', color: colors.primary };
+    return { etiqueta: 'Sobre el tope salarial', color: colors.warning };
   }
   if (datos.salaryFloor && n < datos.salaryFloor) {
     return { etiqueta: 'Bajo el suelo salarial', color: colors.danger };
@@ -547,28 +544,19 @@ function ResumenSalarial({
   // La barra se escala al segundo apron, que es el techo real del sistema
   const techo = datos.secondApron || datos.luxuryTax || datos.salaryCap || 1;
   const marcas = [
-    { nombre: 'Tope', valor: datos.salaryCap },
-    { nombre: 'Impuesto', valor: datos.luxuryTax },
-    { nombre: 'Apron 1', valor: datos.firstApron },
-    { nombre: 'Apron 2', valor: datos.secondApron },
+    { nombre: 'Tope salarial', valor: datos.salaryCap },
+    { nombre: 'Impuesto de lujo', valor: datos.luxuryTax },
+    { nombre: 'Primer apron', valor: datos.firstApron },
+    { nombre: 'Segundo apron', valor: datos.secondApron },
   ].filter((m) => m.valor > 0);
 
   return (
     <View style={styles.salCard}>
-      <Text style={styles.salNomina}>{millones(datos.payroll)}</Text>
       <Text style={styles.salSubtitulo}>Nómina {datos.season}</Text>
+      <Text style={styles.salNomina}>{millones(datos.payroll)}</Text>
+      <Text style={[styles.salEstado, { color: tramo.color }]}>{tramo.etiqueta}</Text>
 
-      {/* Estado y barra abren la explicacion de que implica cada limite */}
-      <Pressable
-        onPress={onExplicar}
-        style={({ pressed }) => [styles.salPulsable, pressed && styles.salPulsablePressed]}
-      >
-        <View style={[styles.salEstado, { borderColor: tramo.color }]}>
-          <Text style={[styles.salEstadoTexto, { color: tramo.color }]}>{tramo.etiqueta}</Text>
-          <Ionicons name="information-circle-outline" size={14} color={tramo.color} />
-        </View>
-
-        <View style={styles.salBarra}>
+      <View style={styles.salBarra}>
         <View
           style={[
             styles.salBarraRelleno,
@@ -578,32 +566,43 @@ function ResumenSalarial({
             },
           ]}
         />
-          {marcas.map((m) => (
-            <View
-              key={m.nombre}
-              style={[styles.salMarca, { left: `${Math.min(99, (m.valor / techo) * 100)}%` }]}
-            />
-          ))}
-        </View>
+        {marcas.map((m) => (
+          <View
+            key={m.nombre}
+            style={[styles.salMarca, { left: `${Math.min(99, (m.valor / techo) * 100)}%` }]}
+          />
+        ))}
+      </View>
 
-        <Text style={styles.salPista}>Toca para ver qué implica cada límite</Text>
+      {marcas.map((m) => {
+        const dif = datos.payroll - m.valor;
+        // A menos de 50.000 $ el redondeo daría "0,0 M": se dice tal cual
+        const alLimite = Math.abs(dif) < 50_000;
+        return (
+          <View key={m.nombre} style={styles.salUmbral}>
+            <Text style={styles.salUmbralNombre}>{m.nombre}</Text>
+            <Text style={styles.salUmbralValor}>{millones(m.valor)}</Text>
+            <Text
+              style={[
+                styles.salUmbralDif,
+                {
+                  color: alLimite ? colors.warning : dif >= 0 ? colors.danger : colors.success,
+                },
+              ]}
+            >
+              {alLimite ? 'al límite' : `${dif >= 0 ? '+' : '−'}${millones(Math.abs(dif))}`}
+            </Text>
+          </View>
+        );
+      })}
+
+      <Pressable
+        onPress={onExplicar}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.salExplicar, pressed && styles.salExplicarPressed]}
+      >
+        <Text style={styles.salExplicarTexto}>Qué implica cada límite</Text>
       </Pressable>
-
-      {marcas.map((m) => (
-        <View key={m.nombre} style={styles.salUmbral}>
-          <Text style={styles.salUmbralNombre}>{m.nombre}</Text>
-          <Text style={styles.salUmbralValor}>{millones(m.valor)}</Text>
-          <Text
-            style={[
-              styles.salUmbralDif,
-              { color: datos.payroll >= m.valor ? colors.danger : colors.success },
-            ]}
-          >
-            {datos.payroll >= m.valor ? '+' : '−'}
-            {millones(Math.abs(datos.payroll - m.valor))}
-          </Text>
-        </View>
-      ))}
     </View>
   );
 }
@@ -614,12 +613,13 @@ function FilaSalario({ jugador, nomina }: { jugador: TeamSalaryPlayer; nomina: n
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/player/[id]', params: { id: jugador.playerId } })}
+      accessibilityRole="button"
       style={({ pressed }) => [styles.salFila, pressed && styles.salFilaPressed]}
     >
       <PlayerAvatar
         photoUrl={jugador.photoUrl}
         initials={iniciales(jugador.playerName)}
-        size={34}
+        size={36}
       />
       <View style={styles.salFilaInfo}>
         <Text style={styles.salFilaNombre} numberOfLines={1}>
@@ -649,6 +649,13 @@ function RosterRow({
   const hasStats = (entry.gamesPlayed ?? 0) > 0;
   const baja = esBaja(lesion?.status);
   const estado = estadoLesion(lesion?.status);
+  const nombre = `${entry.firstName} ${entry.lastName}`;
+  const meta = [
+    entry.jerseyNumber ? `#${entry.jerseyNumber}` : null,
+    entry.position ? getPositionName(entry.position) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <Pressable
@@ -658,53 +665,50 @@ function RosterRow({
           params: { id: entry.playerId, season: season ?? '' },
         })
       }
+      accessibilityRole="button"
+      accessibilityLabel={
+        hasStats
+          ? `${nombre}: ${(entry.points ?? 0).toFixed(1)} puntos, ${(entry.rebounds ?? 0).toFixed(1)} rebotes, ${(entry.assists ?? 0).toFixed(1)} asistencias`
+          : nombre
+      }
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
-      <PlayerAvatar
-        photoUrl={entry.photoUrl}
-        initials={`${entry.firstName[0] ?? ''}${entry.lastName[0] ?? ''}`}
-        size={48}
-      />
-      <View style={styles.rowInfo}>
-        <Text style={styles.rowName}>
-          {entry.firstName} {entry.lastName}
-        </Text>
-        <View style={styles.rowMeta}>
-          {entry.jerseyNumber && <Text style={styles.rowMetaText}>#{entry.jerseyNumber}</Text>}
-          {entry.jerseyNumber && entry.position && <Text style={styles.rowDivider}>·</Text>}
-          {entry.position && (
-            <Text style={styles.rowMetaText}>{getPositionName(entry.position)}</Text>
-          )}
-          {entry.wonChampionship && <Trophy award="champion" season="" size={16} />}
-        </View>
-
-        {lesion && (
-          <View style={styles.rowLesion}>
-            <Ionicons name="medkit" size={12} color={colors.danger} />
-            <Text style={styles.rowLesionTexto} numberOfLines={1}>
-              {tituloLesion(lesion.injuryType, lesion.side)}
+      <View style={[styles.colJugador, styles.rowJugador]}>
+        <PlayerAvatar
+          photoUrl={entry.photoUrl}
+          initials={`${entry.firstName[0] ?? ''}${entry.lastName[0] ?? ''}`}
+          size={36}
+        />
+        <View style={styles.rowInfo}>
+          <View style={styles.rowNombreFila}>
+            <Text style={styles.rowName} numberOfLines={1}>
+              {nombre}
             </Text>
+            {entry.wonChampionship && <Trophy award="champion" season="" size={14} />}
           </View>
-        )}
-
-        {hasStats && (
-          <View style={styles.statsInline}>
-            <Text style={styles.statInlineValue}>{(entry.points ?? 0).toFixed(1)}</Text>
-            <Text style={styles.statInlineLabel}>PTS</Text>
-            <Text style={styles.statInlineValue}>{(entry.rebounds ?? 0).toFixed(1)}</Text>
-            <Text style={styles.statInlineLabel}>REB</Text>
-            <Text style={styles.statInlineValue}>{(entry.assists ?? 0).toFixed(1)}</Text>
-            <Text style={styles.statInlineLabel}>AST</Text>
-          </View>
-        )}
+          {meta ? <Text style={styles.rowMetaText}>{meta}</Text> : null}
+          {lesion && (
+            // Baja en rojo; día a día, duda y el resto en ámbar
+            <Text
+              style={[styles.rowLesion, baja ? styles.rowLesionBaja : styles.rowLesionDuda]}
+              numberOfLines={1}
+            >
+              {[estado, tituloLesion(lesion.injuryType, lesion.side)].filter(Boolean).join(' · ')}
+            </Text>
+          )}
+        </View>
       </View>
 
-      {estado && (
-        <View style={[styles.rowEstado, baja ? styles.rowEstadoBaja : styles.rowEstadoDuda]}>
-          <Text style={[styles.rowEstadoTexto, !baja && styles.rowEstadoTextoDuda]}>
-            {estado}
+      {hasStats ? (
+        <>
+          <Text style={[styles.cifra, styles.cifraPuntos, styles.colCifra]}>
+            {(entry.points ?? 0).toFixed(1)}
           </Text>
-        </View>
+          <Text style={[styles.cifra, styles.colCifra]}>{(entry.rebounds ?? 0).toFixed(1)}</Text>
+          <Text style={[styles.cifra, styles.colCifra]}>{(entry.assists ?? 0).toFixed(1)}</Text>
+        </>
+      ) : (
+        <Text style={styles.sinJugar}>Sin jugar</Text>
       )}
     </Pressable>
   );
@@ -712,397 +716,331 @@ function RosterRow({
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  listContent: { padding: spacing.md },
+  listContent: { padding: spacing.lg, paddingTop: 0 },
 
   // Cabecera
   header: {
     alignItems: 'center',
-    paddingTop: spacing.xs,
+    paddingTop: spacing.sm,
     paddingBottom: spacing.lg,
   },
+  teamName: {
+    ...type.screenTitle,
+    marginTop: spacing.md,
+    textAlign: 'center',
+  },
+  teamMeta: {
+    ...type.caption,
+    fontSize: 14,
+    fontFamily: fontFamily.regular,
+    marginTop: 2,
+  },
+  headerAcciones: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.lg,
+  },
+  favorito: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 
+  // Palmarés
   palmaresCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.md,
+    borderCurve: 'continuous',
+    padding: spacing.lg,
+    gap: spacing.md,
   },
-  palmaresTitle: {
-    color: colors.text,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displayBold,
-    marginBottom: spacing.md,
-  },
-  palmaresRow: {
-    flexDirection: 'row',
-    gap: spacing.xl,
-  },
-  palmaresGroup: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  palmaresHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-  },
-  palmaresCount: {
-    color: colors.text,
-    fontSize: fontSize.xl,
-    fontFamily: fontFamily.displayBold,
-  },
-  palmaresYears: {
-    color: colors.textSecondary,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.medium,
-    textAlign: 'center',
-    marginTop: spacing.xs,
-  },
-
-  teamCity: {
-    color: colors.textSecondary,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.medium,
-    marginTop: spacing.md,
-  },
-  teamName: {
-    color: colors.text,
-    fontSize: fontSize.xxl,
-    fontFamily: fontFamily.displayBold,
-    marginTop: spacing.xs,
-  },
-  headerMeta: {
+  palmaresGrupo: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    marginTop: spacing.md,
   },
-  conferenceBadge: {
-    backgroundColor: colors.surfaceLight,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.full,
+  palmaresTextos: { flex: 1 },
+  palmaresTitulo: {
+    ...type.teamName,
   },
-  conferenceBadgeText: {
-    color: colors.text,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.semibold,
-  },
-
-  // Tab switcher
-  salCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-  },
-  salNomina: {
-    color: colors.text,
-    fontSize: 34,
-    fontFamily: fontFamily.displayBold,
-    textAlign: 'center',
-  },
-  salSubtitulo: {
-    color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold,
-    textAlign: 'center',
+  palmaresAnios: {
+    ...type.caption,
+    fontFamily: fontFamily.regular,
     marginTop: 2,
   },
-  salPulsable: { borderRadius: radius.md },
-  salPulsablePressed: { opacity: 0.7 },
-  salPista: {
+
+  // Pestañas
+  tabs: {
+    flexDirection: 'row',
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  tab: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 48,
+    paddingTop: spacing.md,
+  },
+  tabPressed: { backgroundColor: colors.surface },
+  tabTexto: {
+    fontFamily: fontFamily.semibold,
+    fontSize: 15,
     color: colors.textMuted,
-    fontSize: fontSize.xs,
+  },
+  tabTextoActivo: { color: colors.text },
+  tabLinea: {
+    height: 3,
+    alignSelf: 'stretch',
+    marginHorizontal: spacing.md,
+    borderTopLeftRadius: 2,
+    borderTopRightRadius: 2,
+    backgroundColor: 'rgba(0,0,0,0)',
+  },
+  tabLineaActiva: { backgroundColor: colors.primary },
+
+  emptyText: {
+    ...type.caption,
     fontFamily: fontFamily.regular,
     textAlign: 'center',
-    marginTop: -spacing.sm,
-    marginBottom: spacing.sm,
+    paddingVertical: spacing.xl,
   },
-  salEstado: {
+  gamesSection: {
+    marginTop: spacing.lg,
+  },
+
+  // Plantilla
+  plantillaCabecera: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  plantillaCabeceraTexto: {
+    ...type.label,
+    fontSize: 11,
+    color: colors.textMuted,
+  },
+  colJugador: { flex: 1 },
+  colCifra: { width: 46, textAlign: 'right' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 60,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  rowPressed: { backgroundColor: colors.surface },
+  rowJugador: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  rowInfo: { flex: 1 },
+  rowNombreFila: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    alignSelf: 'center',
-    marginTop: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 3,
-    borderRadius: radius.full,
-    borderWidth: 1,
   },
-  salEstadoTexto: {
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+  rowName: {
+    ...type.teamName,
+    flexShrink: 1,
   },
-  salBarra: {
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.surfaceLight,
-    marginTop: spacing.md,
-    marginBottom: spacing.md,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  salBarraRelleno: { height: '100%', borderRadius: 4 },
-  // Marca de cada umbral sobre la barra
-  salMarca: {
-    position: 'absolute',
-    top: 0,
-    width: 2,
-    height: '100%',
-    backgroundColor: colors.background,
-  },
-  salUmbral: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 3,
-  },
-  salUmbralNombre: {
-    flex: 1,
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.semibold,
-  },
-  salUmbralValor: {
-    width: 78,
-    textAlign: 'right',
-    color: colors.text,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
-  },
-  salUmbralDif: {
-    width: 82,
-    textAlign: 'right',
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold,
-  },
-
-  salFila: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  salFilaPressed: { backgroundColor: colors.surface },
-  salFilaInfo: { flex: 1 },
-  salFilaNombre: {
-    color: colors.text,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
-  },
-  salFilaBarra: {
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.surfaceLight,
-    marginTop: 5,
-    overflow: 'hidden',
-  },
-  salFilaBarraRelleno: { height: '100%', backgroundColor: colors.primary, borderRadius: 2 },
-  salFilaDinero: { alignItems: 'flex-end', minWidth: 68 },
-  salFilaImporte: {
-    color: colors.text,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displayBold,
-  },
-  salFilaPorcentaje: {
-    color: colors.textMuted,
-    fontSize: fontSize.xs,
+  rowMetaText: {
+    ...type.caption,
     fontFamily: fontFamily.regular,
+    color: colors.textMuted,
+  },
+  rowLesion: {
+    fontFamily: fontFamily.medium,
+    fontSize: 12,
+    marginTop: 1,
+  },
+  rowLesionBaja: { color: colors.danger },
+  rowLesionDuda: { color: colors.warning },
+  cifra: {
+    ...type.stat,
+    fontFamily: fontFamily.medium,
+    fontSize: 14,
+    color: colors.textSecondary,
+  },
+  cifraPuntos: {
+    fontFamily: fontFamily.bold,
+    color: colors.text,
+  },
+  sinJugar: {
+    ...type.caption,
+    fontSize: 12,
+    fontFamily: fontFamily.regular,
+    color: colors.textMuted,
   },
 
+  // Traspasos
   movRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.md,
+    minHeight: 60,
     paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
   movRowPressed: { backgroundColor: colors.surface },
-  movFlecha: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  movEntra: { backgroundColor: 'rgba(90, 180, 120, 0.15)' },
-  movSale: { backgroundColor: 'rgba(209, 100, 100, 0.15)' },
   movDraft: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 36,
+    height: 36,
+    borderRadius: radius.full,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surfaceLight,
   },
   movInfo: { flex: 1 },
   movNombre: {
-    color: colors.text,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
+    ...type.teamName,
   },
-  movMeta: { flexDirection: 'row', marginTop: 1 },
   movMetaTexto: {
-    color: colors.textMuted,
-    fontSize: fontSize.xs,
+    ...type.caption,
     fontFamily: fontFamily.regular,
+    color: colors.textMuted,
   },
   movOtro: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
   },
+  movSentido: {
+    fontFamily: fontFamily.semibold,
+    fontSize: 13,
+  },
+  movEntra: { color: colors.success },
+  movSale: { color: colors.danger },
   movOtroTexto: {
+    ...type.caption,
+    fontFamily: fontFamily.regular,
     color: colors.textMuted,
-    fontSize: fontSize.xs,
+  },
+
+  // Salarios
+  salCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderCurve: 'continuous',
+    padding: spacing.lg,
+    marginBottom: spacing.md,
+  },
+  salSubtitulo: {
+    ...type.caption,
     fontFamily: fontFamily.regular,
   },
-
-  tabSwitcher: {
-    flexDirection: 'row',
-    marginTop: spacing.lg,
-    marginBottom: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.full,
-    padding: 4,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  tabButton: {
-    flex: 1,
-    paddingVertical: spacing.sm,
-    alignItems: 'center',
-    borderRadius: radius.full,
-  },
-  tabButtonActive: {
-    backgroundColor: colors.primary,
-  },
-  tabButtonText: {
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.semibold,
-  },
-  tabButtonTextActive: {
-    color: colors.text,
-  },
-
-  // Sección de partidos
-  gamesSection: {
-    marginTop: spacing.md,
-  },
-  sectionTitle: {
-    color: colors.text,
-    fontSize: fontSize.lg,
+  salNomina: {
+    ...type.stat,
     fontFamily: fontFamily.bold,
-    marginBottom: spacing.md,
-  },
-  emptyText: {
-    color: colors.textMuted,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.medium,
-    textAlign: 'center',
-    paddingVertical: spacing.lg,
-  },
-
-  // Fila de jugador
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    marginBottom: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: spacing.md,
-  },
-  rowPressed: {
-    opacity: 0.7,
-  },
-  rowInfo: {
-    flex: 1,
-  },
-  rowName: {
-    color: colors.text,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.semibold,
-  },
-  rowMeta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
+    fontSize: 28,
+    lineHeight: 34,
     marginTop: 2,
   },
-  rowMetaText: {
-    color: colors.textMuted,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.medium,
-  },
-  rowDivider: {
-    color: colors.textMuted,
-    fontSize: fontSize.sm,
-  },
-  rowLesion: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    marginTop: 3,
-  },
-  rowLesionTexto: {
-    flexShrink: 1,
-    color: colors.danger,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.medium,
-  },
-  rowEstado: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    minWidth: 72,
-    alignItems: 'center',
-  },
-  rowEstadoBaja: {
-    backgroundColor: colors.danger,
-    borderColor: colors.danger,
-  },
-  rowEstadoDuda: {
-    backgroundColor: 'transparent',
-    borderColor: colors.danger,
-  },
-  rowEstadoTexto: {
-    color: colors.text,
-    fontSize: fontSize.xs,
+  salEstado: {
     fontFamily: fontFamily.semibold,
-    textAlign: 'center',
+    fontSize: 14,
+    marginTop: 2,
   },
-  rowEstadoTextoDuda: { color: colors.danger },
-  statsInline: {
+  salBarra: {
+    height: 8,
+    borderRadius: radius.full,
+    backgroundColor: colors.surfaceLight,
+    marginTop: spacing.md,
+    marginBottom: spacing.md,
+    overflow: 'hidden',
+  },
+  salBarraRelleno: {
+    height: '100%',
+    borderRadius: radius.full,
+  },
+  salMarca: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    width: 2,
+    backgroundColor: colors.background,
+  },
+  salUmbral: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
-    marginTop: spacing.xs,
+    paddingVertical: 6,
   },
-  statInlineValue: {
-    color: colors.primary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
+  salUmbralNombre: {
+    ...type.caption,
+    flex: 1,
+    fontFamily: fontFamily.regular,
   },
-  statInlineLabel: {
-    color: colors.textMuted,
-    fontSize: fontSize.xs,
+  salUmbralValor: {
+    ...type.stat,
+    fontSize: 14,
     fontFamily: fontFamily.medium,
-    marginRight: spacing.xs,
+    width: 76,
+    textAlign: 'right',
+  },
+  salUmbralDif: {
+    ...type.stat,
+    fontSize: 13,
+    fontFamily: fontFamily.regular,
+    width: 76,
+    textAlign: 'right',
+  },
+  salExplicar: {
+    minHeight: 44,
+    justifyContent: 'center',
+    marginTop: spacing.sm,
+  },
+  salExplicarPressed: { opacity: 0.6 },
+  salExplicarTexto: {
+    fontFamily: fontFamily.semibold,
+    fontSize: 14,
+    color: colors.primary,
+  },
+  salFila: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: 60,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  salFilaPressed: { backgroundColor: colors.surface },
+  salFilaInfo: { flex: 1, gap: 6 },
+  salFilaNombre: {
+    ...type.teamName,
+  },
+  salFilaBarra: {
+    height: 4,
+    borderRadius: radius.full,
+    backgroundColor: colors.surfaceLight,
+    overflow: 'hidden',
+  },
+  salFilaBarraRelleno: {
+    height: '100%',
+    borderRadius: radius.full,
+    backgroundColor: colors.textMuted,
+  },
+  salFilaDinero: { alignItems: 'flex-end', minWidth: 64 },
+  salFilaImporte: {
+    ...type.stat,
+    fontSize: 14,
+    fontFamily: fontFamily.semibold,
+  },
+  salFilaPorcentaje: {
+    ...type.caption,
+    fontSize: 12,
+    fontFamily: fontFamily.regular,
+    color: colors.textMuted,
   },
 });

@@ -1050,7 +1050,14 @@ function GameLogRow({
       <View style={[styles.colGameMatch, styles.gameLogMatchCell]}>
         {game && esLocal !== undefined ? (
           <>
-            <Text style={styles.gameLogVs}>{esLocal ? 'vs' : '@'}</Text>
+            {/* Casa o avión: dónde se juega */}
+            <Ionicons
+              name={esLocal ? 'home' : 'airplane'}
+              size={18}
+              color={colors.textMuted}
+              style={styles.gameLogDonde}
+              accessibilityLabel={esLocal ? 'En casa' : 'Fuera'}
+            />
             <TeamChip abbr={rival.abbr} logo={rival.logo} />
           </>
         ) : game ? (
@@ -1389,7 +1396,7 @@ const styles = StyleSheet.create({
   gameLogRowPressed: { backgroundColor: colors.surface },
   gameLogRowDnp: { opacity: 0.45 },
 
-  colGameDate: { width: 44 },
+  colGameDate: { width: 42 },
   colGameMatch: { flex: 1, minWidth: 72 },
   colGameResult: { width: 82 },
   colGameMin: { width: 46, textAlign: 'center' },
@@ -1420,11 +1427,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 2,
   },
-  gameLogLogo: { width: 18, height: 18 },
+  gameLogLogo: { width: 22, height: 22 },
   gameLogTeamText: {
     color: colors.text,
     fontSize: 14,
     fontFamily: fontFamily.semibold,
+  },
+  gameLogDonde: {
+    width: 22,
+    textAlign: 'center',
   },
   gameLogVs: {
     width: 18,
