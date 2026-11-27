@@ -30,21 +30,21 @@ export default function TabsLayout() {
         name="games"
         options={{
           title: 'Partidos',
-          tabBarIcon: ({ color, size }) => <Ionicons name="basketball" size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="basketball" size={size} color={color as string} />,
         }}
       />
       <Tabs.Screen
         name="teams"
         options={{
           title: 'Equipos',
-          tabBarIcon: ({ color, size }) => <Ionicons name="people" size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="people" size={size} color={color as string} />,
         }}
       />
       <Tabs.Screen
         name="leaders"
         options={{
           title: 'Líderes',
-          tabBarIcon: ({ color, size }) => <Ionicons name="stats-chart" size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="stats-chart" size={size} color={color as string} />,
         }}
       />
       {/* Favoritos deja de ser pestaña: con 30 equipos aporta poco ahi, y
@@ -55,14 +55,14 @@ export default function TabsLayout() {
         name="standings"
         options={{
           title: 'Clasificación',
-          tabBarIcon: ({ color, size }) => <Ionicons name="trophy" size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="trophy" size={size} color={color as string} />,
         }}
       />
       <Tabs.Screen
         name="news"
         options={{
           title: 'Novedades',
-          tabBarIcon: ({ color, size }) => <Ionicons name="newspaper" size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => <Ionicons name="newspaper" size={size} color={color as string} />,
         }}
       />
       <Tabs.Screen
