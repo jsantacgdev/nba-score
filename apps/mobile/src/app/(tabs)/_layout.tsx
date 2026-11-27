@@ -49,10 +49,6 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, size }) => <Ionicons name="stats-chart" size={size} color={color as string} />,
         }}
       />
-      {/* Favoritos deja de ser pestaña: con 30 equipos aporta poco ahi, y
-          su sitio es avisar de los partidos del equipo que sigues. La
-          pantalla se conserva accesible por ruta. */}
-      <Tabs.Screen name="favorites" options={{ href: null }} />
       <Tabs.Screen
         name="standings"
         options={{

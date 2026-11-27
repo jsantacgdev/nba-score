@@ -61,7 +61,7 @@ export default function FavoritesScreen() {
     .sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={[]}>
       <View style={styles.titleRow}>
         <Text style={styles.title} accessibilityRole="header">
           Favoritos
