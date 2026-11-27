@@ -251,7 +251,7 @@ function Suelto({ etiqueta, valor }: { etiqueta: string; valor: string }) {
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: colors.scrim,
     justifyContent: 'flex-end',
   },
   sheet: {
@@ -333,14 +333,12 @@ const styles = StyleSheet.create({
     width: ANCHO_ETIQUETA,
     color: colors.textMuted,
     fontSize: fontSize.xs,
-    fontFamily: fontFamily.bold,
-    letterSpacing: 0.5,
+    fontFamily: fontFamily.medium,
   },
   cabeceraCelda: {
     color: colors.textMuted,
     fontSize: fontSize.xs,
-    fontFamily: fontFamily.bold,
-    letterSpacing: 0.5,
+    fontFamily: fontFamily.medium,
     textAlign: 'center',
   },
   celda: {
@@ -375,8 +373,7 @@ const styles = StyleSheet.create({
   sueltoEtiqueta: {
     color: colors.textMuted,
     fontSize: 10,
-    fontFamily: fontFamily.bold,
-    letterSpacing: 0.5,
+    fontFamily: fontFamily.medium,
   },
   nota: {
     color: colors.textMuted,

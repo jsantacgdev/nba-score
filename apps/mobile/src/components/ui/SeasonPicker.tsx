@@ -29,9 +29,12 @@ export function SeasonButton({
   onPress,
   wonChampionship,
   champion,
+  prefijo = 'Temporada',
 }: {
   season?: string;
   onPress: () => void;
+  /** Lo que va delante del valor: "Temporada 2026-27", "Draft 2026". */
+  prefijo?: string;
   wonChampionship?: boolean;
   champion?: SeasonOption['champion'];
 }) {
@@ -44,7 +47,9 @@ export function SeasonButton({
       accessibilityHint="Cambia la temporada"
       style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
     >
-      <Text style={styles.buttonText}>Temporada {season}</Text>
+      <Text style={styles.buttonText}>
+        {prefijo} {season}
+      </Text>
 
       {champion && (
         <>
@@ -93,7 +98,9 @@ export function SeasonPicker({
             renderItem={({ item }) => (
               <Pressable
                 onPress={() => onSelect(item.season)}
-                style={[styles.row, item.season === selected && styles.rowActive]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: item.season === selected }}
+                style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
               >
                 <Text
                   style={[styles.rowText, item.season === selected && styles.rowTextActive]}
@@ -175,7 +182,7 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    backgroundColor: colors.scrim,
     justifyContent: 'flex-end',
   },
   sheet: {
@@ -205,12 +212,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingVertical: spacing.md,
+    minHeight: 52,
     paddingHorizontal: spacing.lg,
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
-  rowActive: {
+  // La marca de seleccionado es el check; el fondo solo responde al toque
+  rowActive: {},
+  rowPressed: {
     backgroundColor: colors.surfaceLight,
   },
   rowText: {
@@ -244,5 +253,6 @@ const styles = StyleSheet.create({
   },
   rowTextActive: {
     color: colors.text,
+    fontFamily: fontFamily.bold,
   },
 });

@@ -8,7 +8,7 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useDealDetail } from '@/hooks/useMovements';
 import { formatDateDMY } from '@/lib/format';
-import { colors, fontFamily, fontSize, radius, spacing } from '@/constants/theme';
+import { colors, fontFamily, radius, spacing, type } from '@/constants/theme';
 import type { DealEntry } from '@/types/domain';
 import { usePaddingInferior } from '@/hooks/useBottomInset';
 
@@ -69,14 +69,21 @@ export default function DealScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.topBar}>
-        <Pressable onPress={() => router.back()} hitSlop={8} style={styles.close}>
-          <Ionicons name="close" size={26} color={colors.text} />
-        </Pressable>
         <View>
-          <Text style={styles.title}>Operación</Text>
+          <Text style={styles.title} accessibilityRole="header">
+            Traspaso
+          </Text>
           {fecha && <Text style={styles.subtitle}>{formatDateDMY(fecha)}</Text>}
         </View>
-        <View style={styles.close} />
+        <Pressable
+          onPress={() => router.back()}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Cerrar"
+          style={({ pressed }) => [styles.close, pressed && styles.closePressed]}
+        >
+          <Ionicons name="close" size={22} color={colors.text} />
+        </Pressable>
       </View>
 
       {isLoading && <LoadingState message="Cargando operación..." />}
@@ -106,8 +113,9 @@ function BloqueEquipo({ piezas }: { piezas: DealEntry[] }) {
     <View style={styles.bloque}>
       <View style={styles.bloqueHeader}>
         <TeamLogo logoUrl={equipo?.logoUrl} abbreviation={equipo?.abbreviation ?? '?'} size={28} />
-        <Text style={styles.bloqueTitulo}>{equipo?.name || equipo?.abbreviation}</Text>
-        <Text style={styles.bloqueRecibe}>recibe</Text>
+        <Text style={styles.bloqueTitulo} accessibilityRole="header">
+          {equipo?.name || equipo?.abbreviation} <Text style={styles.bloqueRecibe}>recibe</Text>
+        </Text>
       </View>
 
       {piezas.map((p) => (
@@ -118,6 +126,7 @@ function BloqueEquipo({ piezas }: { piezas: DealEntry[] }) {
             p.playerId &&
             router.push({ pathname: '/player/[id]', params: { id: p.playerId } })
           }
+          accessibilityRole={p.playerId ? 'button' : undefined}
           style={({ pressed }) => [styles.pieza, pressed && p.playerId && styles.piezaPressed]}
         >
           {p.isDraftPick ? (
@@ -152,9 +161,6 @@ function BloqueEquipo({ piezas }: { piezas: DealEntry[] }) {
             )}
           </View>
 
-          {p.playerId && (
-            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-          )}
         </Pressable>
       ))}
     </View>
@@ -167,78 +173,74 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
   },
-  close: { width: 32 },
+  // Cerrar a la derecha, donde se cierra una hoja; el título a la izquierda
+  close: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.full,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  closePressed: { backgroundColor: colors.surfaceLight },
   title: {
-    color: colors.text,
-    fontSize: fontSize.xl,
-    fontFamily: fontFamily.displayBold,
-    textAlign: 'center',
+    ...type.screenTitle,
   },
   subtitle: {
-    color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold,
-    textAlign: 'center',
-    marginTop: 1,
+    ...type.caption,
+    fontFamily: fontFamily.regular,
+    marginTop: 2,
   },
-  list: { padding: spacing.md, gap: spacing.md },
+  list: { padding: spacing.lg, gap: spacing.md },
   bloque: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
+    borderCurve: 'continuous',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
   },
   bloqueHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     paddingBottom: spacing.sm,
-    marginBottom: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
   bloqueTitulo: {
+    ...type.sectionLabel,
     flex: 1,
-    color: colors.text,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displayBold,
   },
   bloqueRecibe: {
-    color: colors.primary,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
+    fontFamily: fontFamily.regular,
+    color: colors.textSecondary,
   },
   pieza: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
+    minHeight: 56,
     paddingVertical: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
   },
-  piezaPressed: { opacity: 0.6 },
+  piezaPressed: { backgroundColor: colors.surfaceLight },
   draftIcono: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 36,
+    height: 36,
+    borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surfaceLight,
   },
   piezaInfo: { flex: 1 },
   piezaNombre: {
-    color: colors.text,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displaySemibold,
+    ...type.teamName,
   },
   desglose: {
-    color: colors.textSecondary,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold,
+    ...type.caption,
+    fontFamily: fontFamily.regular,
     marginTop: 2,
   },
   desde: {
@@ -248,13 +250,12 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   desdeTexto: {
-    color: colors.textMuted,
-    fontSize: fontSize.xs,
+    ...type.caption,
     fontFamily: fontFamily.regular,
+    color: colors.textMuted,
   },
   desdeEquipo: {
-    color: colors.textSecondary,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold,
+    ...type.caption,
+    fontFamily: fontFamily.medium,
   },
 });

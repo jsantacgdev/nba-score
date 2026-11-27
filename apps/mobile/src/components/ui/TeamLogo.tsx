@@ -36,6 +36,6 @@ const styles = StyleSheet.create({
   placeholderText: {
     color: colors.text,
     fontSize: fontSize.sm,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
   },
 });

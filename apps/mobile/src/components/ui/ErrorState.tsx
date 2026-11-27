@@ -58,11 +58,9 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+    backgroundColor: colors.dangerTint,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.3)',
   },
   iconWrapperCompact: {
     width: 52,
@@ -72,7 +70,7 @@ const styles = StyleSheet.create({
   title: {
     color: colors.text,
     fontSize: fontSize.lg,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
     textAlign: 'center',
   },
   titleCompact: {
@@ -96,18 +94,16 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     backgroundColor: colors.surface,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
+    minHeight: 44,
+    borderRadius: radius.md,
     marginTop: spacing.sm,
   },
   retryButtonPressed: {
-    opacity: 0.7,
+    backgroundColor: colors.surfaceLight,
   },
   retryText: {
     color: colors.text,
     fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
+    fontFamily: fontFamily.semibold,
   },
 });

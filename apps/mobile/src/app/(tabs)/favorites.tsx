@@ -25,7 +25,7 @@ import {
   useToggleNotifications,
 } from '@/hooks/useNotifications';
 import { MINUTOS_ANTES } from '@/lib/notifications';
-import { colors, fontFamily, fontSize, radius, spacing } from '@/constants/theme';
+import { colors, fontFamily, fontSize, radius, spacing, type } from '@/constants/theme';
 
 export default function FavoritesScreen() {
   const { data: favoriteIds = [], isLoading: loadingIds } = useFavoriteTeamIds();
@@ -63,7 +63,9 @@ export default function FavoritesScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.titleRow}>
-        <Text style={styles.title}>Favoritos</Text>
+        <Text style={styles.title} accessibilityRole="header">
+          Favoritos
+        </Text>
         <SearchButton />
       </View>
 
@@ -85,6 +87,7 @@ export default function FavoritesScreen() {
           <Switch
             value={avisosActivos}
             onValueChange={(v) => alternarAvisos.mutate(v)}
+            accessibilityLabel="Avisos de partido"
             disabled={alternarAvisos.isPending}
             trackColor={{ false: colors.surfaceLight, true: colors.primaryDark }}
             thumbColor={avisosActivos ? colors.primary : colors.textMuted}
@@ -120,6 +123,7 @@ export default function FavoritesScreen() {
             action={
               <Pressable
                 onPress={() => router.push('/(tabs)/teams')}
+                accessibilityRole="button"
                 style={({ pressed }) => [
                   styles.actionButton,
                   pressed && styles.actionButtonPressed,
@@ -201,17 +205,16 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginHorizontal: spacing.md,
+    borderCurve: 'continuous',
+    padding: spacing.lg,
+    marginHorizontal: spacing.lg,
     marginBottom: spacing.md,
   },
   avisoTexto: { flex: 1 },
   avisoTitulo: {
     color: colors.text,
     fontSize: fontSize.md,
-    fontFamily: fontFamily.displaySemibold,
+    fontFamily: fontFamily.semibold,
   },
   avisoDetalle: {
     color: colors.textMuted,
@@ -230,25 +233,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
     paddingBottom: spacing.md,
   },
   title: {
-    color: colors.text,
-    fontSize: fontSize.xxxl,
-    fontFamily: fontFamily.displayBold,
+    ...type.screenTitle,
   },
   listContent: {
-    padding: spacing.md,
+    padding: spacing.lg,
+    paddingTop: spacing.sm,
   },
   section: {
     marginBottom: spacing.lg,
   },
   sectionTitle: {
-    color: colors.text,
-    fontSize: fontSize.lg,
-    fontFamily: fontFamily.displayBold,
+    ...type.sectionLabel,
     marginBottom: spacing.md,
   },
   emptyWrapper: {
@@ -256,17 +256,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   actionButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     backgroundColor: colors.primary,
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.full,
+    borderRadius: radius.md,
   },
   actionButtonPressed: {
-    opacity: 0.85,
+    backgroundColor: colors.primaryDark,
   },
   actionButtonText: {
     color: colors.background,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.bold,
+    fontSize: 15,
+    fontFamily: fontFamily.semibold,
   },
 });

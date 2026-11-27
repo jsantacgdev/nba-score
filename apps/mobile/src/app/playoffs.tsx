@@ -23,7 +23,7 @@ const RONDAS: Record<number, string> = {
   1: '1ª ronda',
   2: 'Semis',
   3: 'F. conf.',
-  4: 'FINAL',
+  4: 'Final',
 };
 
 type Lado = 'este' | 'final' | 'oeste';
@@ -126,18 +126,18 @@ function construirCuadro(series: PlayoffSeries[]) {
     etiquetas.push({
       fila: i,
       texto: RONDAS[r] ?? `Ronda ${r}`,
-      conferencia: i === 0 ? 'ESTE' : null,
+      conferencia: i === 0 ? 'Este' : null,
       destacada: false,
     });
   });
   if (hayFinal) {
-    etiquetas.push({ fila: filaFinal, texto: 'FINAL', conferencia: null, destacada: true });
+    etiquetas.push({ fila: filaFinal, texto: 'Final', conferencia: null, destacada: true });
   }
   [...rondasOeste].reverse().forEach((r, i) => {
     etiquetas.push({
       fila: arranqueOeste + i,
       texto: RONDAS[r] ?? `Ronda ${r}`,
-      conferencia: i === rondasOeste.length - 1 ? 'OESTE' : null,
+      conferencia: i === rondasOeste.length - 1 ? 'Oeste' : null,
       destacada: false,
     });
   });
@@ -353,17 +353,16 @@ const styles = StyleSheet.create({
     width: ANCHO_ETIQUETAS,
   },
   conferencia: {
-    color: colors.secondary,
-    fontSize: 9,
-    fontFamily: fontFamily.displayBold,
-    letterSpacing: 1,
+    color: colors.textSecondary,
+    fontSize: 12,
+    fontFamily: fontFamily.semibold,
   },
   rondaTexto: {
     color: colors.textMuted,
     fontSize: fontSize.xs,
-    fontFamily: fontFamily.displaySemibold,
+    fontFamily: fontFamily.semibold,
   },
-  rondaTextoFinal: { color: colors.primary },
+  rondaTextoFinal: { color: colors.text },
   posicion: {
     position: 'absolute',
     width: ANCHO_TARJETA,
@@ -377,13 +376,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.surface,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
     justifyContent: 'center',
   },
-  tarjetaFinal: { borderColor: colors.primary },
+  // La final ya lleva el trofeo del campeón: basta un fondo algo más claro
+  tarjetaFinal: { backgroundColor: colors.surfaceLight },
   separador: {
-    height: 1,
+    height: StyleSheet.hairlineWidth,
     backgroundColor: colors.border,
     marginHorizontal: spacing.sm,
   },
@@ -399,19 +397,18 @@ const styles = StyleSheet.create({
     flex: 1,
     color: colors.textSecondary,
     fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
-    letterSpacing: 0.5,
+    fontFamily: fontFamily.semibold,
   },
   abbrGanador: {
     color: colors.text,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
   },
   wins: {
     color: colors.textMuted,
     fontSize: fontSize.sm,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
     minWidth: 11,
     textAlign: 'right',
   },
-  winsGanador: { color: colors.primary },
+  winsGanador: { color: colors.text, fontFamily: fontFamily.bold },
 });
