@@ -1,14 +1,17 @@
+import { Fragment } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTeams } from '@/hooks/useTeams';
-import { colors, fontSize, fontFamily, radius, spacing } from '@/constants/theme';
+import { colors, radius, spacing, type } from '@/constants/theme';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { router } from 'expo-router';
 import { FavoriteTeamButton } from '@/components/ui/FavoriteButton';
 import { Ionicons } from '@expo/vector-icons';
 import { SearchButton } from '@/components/ui/SearchButton';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { ErrorState } from '@/components/ui/ErrorState';
+import type { Team } from '@/types/domain';
 
 export default function TeamsScreen() {
   const { data: teams, isLoading, error, refetch } = useTeams();
@@ -44,55 +47,26 @@ export default function TeamsScreen() {
         ListHeaderComponent={
           <View style={styles.content}>
             <View style={styles.titleRow}>
-              <Text style={styles.title}>Equipos</Text>
+              <Text style={styles.title} accessibilityRole="header">
+                Equipos
+              </Text>
               <View style={styles.titleActions}>
                 {/* Unico acceso a favoritos desde que dejo de ser pestaña */}
                 <Pressable
                   onPress={() => router.push('/(tabs)/favorites')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Favoritos"
                   hitSlop={8}
                   style={({ pressed }) => [styles.favAcceso, pressed && styles.favAccesoPressed]}
                 >
-                  <Ionicons name="star" size={20} color={colors.primary} />
+                  <Ionicons name="star" size={18} color={colors.primary} />
                 </Pressable>
                 <SearchButton />
               </View>
             </View>
 
-            <View style={styles.section}>
-              <Text style={styles.conferenceTitle}>Conferencia Este</Text>
-              {eastTeams.map((team) => (
-                <Pressable
-                  key={team.id}
-                  onPress={() => router.push(`/team/${team.id}`)}
-                  style={({ pressed }) => [styles.teamCard, pressed && styles.teamCardPressed]}
-                >
-                  <TeamLogo logoUrl={team.logoUrl} abbreviation={team.abbreviation} size={48} />
-                  <View style={styles.teamInfo}>
-                    <Text style={styles.teamCity}>{team.city}</Text>
-                    <Text style={styles.teamName}>{team.name}</Text>
-                  </View>
-                  <FavoriteTeamButton teamId={team.id} size={22} />
-                </Pressable>
-              ))}
-            </View>
-
-            <View style={styles.section}>
-              <Text style={styles.conferenceTitle}>Conferencia Oeste</Text>
-              {westTeams.map((team) => (
-                <Pressable
-                  key={team.id}
-                  onPress={() => router.push(`/team/${team.id}`)}
-                  style={({ pressed }) => [styles.teamCard, pressed && styles.teamCardPressed]}
-                >
-                  <TeamLogo logoUrl={team.logoUrl} abbreviation={team.abbreviation} size={48} />
-                  <View style={styles.teamInfo}>
-                    <Text style={styles.teamCity}>{team.city}</Text>
-                    <Text style={styles.teamName}>{team.name}</Text>
-                  </View>
-                  <FavoriteTeamButton teamId={team.id} size={22} />
-                </Pressable>
-              ))}
-            </View>
+            <Conferencia titulo="Conferencia Este" equipos={eastTeams} />
+            <Conferencia titulo="Conferencia Oeste" equipos={westTeams} />
           </View>
         }
       />
@@ -100,69 +74,54 @@ export default function TeamsScreen() {
   );
 }
 
+/** Una conferencia: un solo bloque con filas separadas por línea fina. */
+function Conferencia({ titulo, equipos }: { titulo: string; equipos: Team[] }) {
+  return (
+    <View style={styles.section}>
+      <SectionHeader title={titulo} />
+      <View style={styles.bloque}>
+        {equipos.map((team, i) => (
+          <Fragment key={team.id}>
+            {i > 0 && <View style={styles.separador} />}
+            <Pressable
+              onPress={() => router.push(`/team/${team.id}`)}
+              accessibilityRole="button"
+              accessibilityLabel={team.fullName}
+              style={({ pressed }) => [styles.fila, pressed && styles.filaPressed]}
+            >
+              <TeamLogo logoUrl={team.logoUrl} abbreviation={team.abbreviation} size={32} />
+              <View style={styles.teamInfo}>
+                <Text style={styles.teamName}>{team.name}</Text>
+                <Text style={styles.teamCity}>{team.city}</Text>
+              </View>
+              <FavoriteTeamButton teamId={team.id} size={20} />
+            </Pressable>
+          </Fragment>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const LOGO = 32;
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
   },
   content: {
-    padding: spacing.md,
+    padding: spacing.lg,
+    paddingTop: spacing.sm,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.lg,
   },
   title: {
-    color: colors.text,
-    fontSize: fontSize.xxxl,
-    fontFamily: fontFamily.displayBold,
-    marginBottom: spacing.lg,
-  },
-  section: {
-    marginBottom: spacing.lg,
-  },
-  conferenceTitle: {
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displayBold,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginBottom: spacing.md,
-  },
-  teamCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    marginBottom: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: spacing.md,
-  },
-  teamCardPressed: {
-    opacity: 0.7,
-  },
-  teamLogoPlaceholder: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.full,
-    backgroundColor: colors.surfaceLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  teamLogoText: {
-    color: colors.text,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displayBold,
-  },
-  teamInfo: {
-    flex: 1,
-  },
-  teamCity: {
-    color: colors.textMuted,
-    fontSize: fontSize.xs,
-  },
-  teamName: {
-    color: colors.text,
-    fontSize: fontSize.lg,
-    fontFamily: fontFamily.displaySemibold,
+    ...type.screenTitle,
   },
   titleActions: {
     flexDirection: 'row',
@@ -170,20 +129,48 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   favAcceso: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 40,
+    height: 40,
+    borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
-  favAccesoPressed: { opacity: 0.7 },
-  titleRow: {
+  favAccesoPressed: { backgroundColor: colors.surfaceLight },
+  section: {
+    marginBottom: spacing.xl,
+  },
+  bloque: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+  },
+  fila: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing.md,
+    gap: spacing.md,
+    minHeight: 60,
+    paddingHorizontal: spacing.lg,
+  },
+  filaPressed: {
+    backgroundColor: colors.surfaceLight,
+  },
+  // La línea empieza donde el texto, no bajo el escudo
+  separador: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.border,
+    marginLeft: spacing.lg + LOGO + spacing.md,
+  },
+  teamInfo: {
+    flex: 1,
+  },
+  teamName: {
+    ...type.teamName,
+    fontSize: 16,
+  },
+  teamCity: {
+    ...type.caption,
+    color: colors.textMuted,
   },
 });

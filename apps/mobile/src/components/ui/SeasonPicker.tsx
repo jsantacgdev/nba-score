@@ -38,8 +38,13 @@ export function SeasonButton({
   if (!season) return null;
 
   return (
-    <Pressable onPress={onPress} style={styles.button}>
-      <Text style={styles.buttonText}>{season}</Text>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityHint="Cambia la temporada"
+      style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
+    >
+      <Text style={styles.buttonText}>Temporada {season}</Text>
 
       {champion && (
         <>
@@ -57,7 +62,6 @@ export function SeasonButton({
       {wonChampionship && (
         <Trophy award="champion" season={season} size={20} interactive={false} />
       )}
-      <Ionicons name="chevron-down" size={16} color={colors.textSecondary} />
     </Pressable>
   );
 }
@@ -152,18 +156,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    minHeight: 46,
+    paddingHorizontal: spacing.md,
+    minHeight: 40,
     backgroundColor: colors.surface,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
+    borderRadius: radius.md,
   },
+  buttonPressed: { backgroundColor: colors.surfaceLight },
   buttonText: {
     color: colors.text,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displaySemibold,
+    fontSize: 15,
+    fontFamily: fontFamily.semibold,
   },
   buttonChampion: {
     flexShrink: 1,
@@ -195,7 +197,7 @@ const styles = StyleSheet.create({
   title: {
     color: colors.text,
     fontSize: fontSize.lg,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.sm,
   },
@@ -215,7 +217,7 @@ const styles = StyleSheet.create({
     width: 78,
     color: colors.textSecondary,
     fontSize: fontSize.md,
-    fontFamily: fontFamily.displaySemibold,
+    fontFamily: fontFamily.semibold,
   },
   rowFill: {
     flex: 1,

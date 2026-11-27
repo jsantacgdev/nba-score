@@ -19,7 +19,7 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useStandingsSeasons } from '@/hooks/useStandings';
 import { useLatestStatsSeason, useSeasonLeaders } from '@/hooks/useLeaders';
-import { colors, fontFamily, fontSize, radius, spacing } from '@/constants/theme';
+import { colors, fontFamily, radius, spacing, type } from '@/constants/theme';
 import type { LeaderEntry, LeaderStat } from '@/types/domain';
 
 const CAMPOS: { stat: LeaderStat; label: string }[] = [
@@ -45,7 +45,9 @@ export default function LeadersScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.topBar}>
-        <Text style={styles.title}>Líderes</Text>
+        <Text style={styles.title} accessibilityRole="header">
+          Líderes
+        </Text>
         <SearchButton />
       </View>
 
@@ -64,7 +66,13 @@ export default function LeadersScreen() {
           <Pressable
             key={c.stat}
             onPress={() => setStat(c.stat)}
-            style={[styles.chip, stat === c.stat && styles.chipActive]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: stat === c.stat }}
+            style={({ pressed }) => [
+              styles.chip,
+              pressed && stat !== c.stat && styles.chipPressed,
+              stat === c.stat && styles.chipActive,
+            ]}
           >
             <Text style={[styles.chipText, stat === c.stat && styles.chipTextActive]}>
               {c.label}
@@ -105,8 +113,8 @@ export default function LeadersScreen() {
             colors={[colors.primary]}
           />
         }
-        renderItem={({ item }) => (
-          <LeaderCard entry={item} season={season ?? ''} destacado={stat} />
+        renderItem={({ item, index }) => (
+          <LeaderRow entry={item} destacado={stat} primero={index === 0} />
         )}
       />
 
@@ -130,67 +138,59 @@ function iniciales(nombre: string): string {
   return ((partes[0]?.[0] ?? '') + (partes[1]?.[0] ?? '')).toUpperCase();
 }
 
-function LeaderCard({
+const ETIQUETA: Record<LeaderStat, string> = {
+  points: 'PTS',
+  rebounds: 'REB',
+  assists: 'AST',
+  steals: 'ROB',
+  blocks: 'TAP',
+  minutes: 'MIN',
+};
+
+/**
+ * Una fila de la clasificación. Solo se muestra la cifra por la que se
+ * ordena; el resto de medias están a un toque, en la ficha del jugador.
+ */
+function LeaderRow({
   entry,
-  season,
   destacado,
+  primero,
 }: {
   entry: LeaderEntry;
-  season: string;
   destacado: LeaderStat;
+  primero: boolean;
 }) {
-  const medias: { stat: LeaderStat; label: string; valor: number }[] = [
-    { stat: 'points', label: 'PTS', valor: entry.points },
-    { stat: 'rebounds', label: 'REB', valor: entry.rebounds },
-    { stat: 'assists', label: 'AST', valor: entry.assists },
-    { stat: 'steals', label: 'ROB', valor: entry.steals },
-    { stat: 'blocks', label: 'TAP', valor: entry.blocks },
-    { stat: 'minutes', label: 'MIN', valor: entry.minutes },
-  ];
+  const valor = entry[destacado];
+  const partidos = `${entry.gamesPlayed} ${entry.gamesPlayed === 1 ? 'partido' : 'partidos'}`;
 
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/player/[id]', params: { id: entry.playerId } })}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      accessibilityRole="button"
+      accessibilityLabel={`${entry.rank}. ${entry.playerName}, ${valor.toFixed(1)} ${ETIQUETA[destacado]}`}
+      style={({ pressed }) => [styles.fila, !primero && styles.filaConLinea, pressed && styles.filaPressed]}
     >
-      <View style={styles.cardHeader}>
-        <Text style={styles.rank}>{entry.rank}</Text>
+      <Text style={styles.rank}>{entry.rank}</Text>
 
-        <PlayerAvatar photoUrl={entry.photoUrl} initials={iniciales(entry.playerName)} size={40} />
+      <PlayerAvatar photoUrl={entry.photoUrl} initials={iniciales(entry.playerName)} size={40} />
 
-        <View style={styles.info}>
-          <Text style={styles.name} numberOfLines={1}>
-            {entry.playerName}
-          </Text>
+      <View style={styles.info}>
+        <Text style={styles.name} numberOfLines={1}>
+          {entry.playerName}
+        </Text>
+        <View style={styles.teamRow}>
           {entry.teamAbbreviation && (
-            <View style={styles.teamRow}>
-              <TeamLogo
-                logoUrl={entry.teamLogoUrl}
-                abbreviation={entry.teamAbbreviation}
-                size={16}
-              />
-              <Text style={styles.teamText}>{entry.teamAbbreviation}</Text>
-            </View>
+            <TeamLogo logoUrl={entry.teamLogoUrl} abbreviation={entry.teamAbbreviation} size={14} />
           )}
+          <Text style={styles.teamText} numberOfLines={1}>
+            {[entry.teamAbbreviation, partidos].filter(Boolean).join(' · ')}
+          </Text>
         </View>
       </View>
 
-      <Text style={styles.subtitle}>
-        Medias de {season} ({entry.gamesPlayed}{' '}
-        {entry.gamesPlayed === 1 ? 'partido jugado' : 'partidos jugados'})
-      </Text>
-
-      <View style={styles.statsRow}>
-        {medias.map((m) => (
-          <View key={m.stat} style={styles.stat}>
-            <Text style={[styles.statValue, m.stat === destacado && styles.statValueActive]}>
-              {m.valor.toFixed(1)}
-            </Text>
-            <Text style={[styles.statLabel, m.stat === destacado && styles.statLabelActive]}>
-              {m.label}
-            </Text>
-          </View>
-        ))}
+      <View style={styles.valorCelda}>
+        <Text style={styles.valor}>{valor.toFixed(1)}</Text>
+        <Text style={styles.valorEtiqueta}>{ETIQUETA[destacado]}</Text>
       </View>
     </Pressable>
   );
@@ -202,71 +202,65 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
   },
   title: {
-    color: colors.text,
-    fontSize: fontSize.xxl,
-    fontFamily: fontFamily.displayBold,
+    ...type.screenTitle,
   },
   seasonRow: {
     flexDirection: 'row',
-    justifyContent: 'center',
-    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
   },
   chipsScroll: { flexGrow: 0, flexShrink: 0 },
   chips: {
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.md,
     gap: spacing.sm,
     alignItems: 'center',
   },
   chip: {
+    minHeight: 36,
+    justifyContent: 'center',
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
     borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
     backgroundColor: colors.surface,
   },
+  chipPressed: { backgroundColor: colors.surfaceLight },
   chipActive: {
     backgroundColor: colors.primary,
-    borderColor: colors.primary,
   },
   chipText: {
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.semibold,
+    ...type.label,
+    fontSize: 14,
   },
-  chipTextActive: { color: colors.background },
+  // Texto oscuro sobre ámbar: el blanco no tiene contraste suficiente
+  chipTextActive: { color: colors.background, fontFamily: fontFamily.semibold },
 
-  list: { paddingHorizontal: spacing.md, paddingBottom: spacing.xl, gap: spacing.sm },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  cardPressed: { opacity: 0.75 },
-  cardHeader: {
+  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
+  fila: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
+    minHeight: 64,
   },
+  filaConLinea: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  filaPressed: { backgroundColor: colors.surface },
   rank: {
-    minWidth: 24,
+    ...type.stat,
+    minWidth: 22,
     textAlign: 'center',
     color: colors.textMuted,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displayBold,
   },
   info: { flex: 1 },
   name: {
-    color: colors.text,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displaySemibold,
+    ...type.teamName,
+    fontSize: 16,
   },
   teamRow: {
     flexDirection: 'row',
@@ -275,32 +269,20 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   teamText: {
-    color: colors.textSecondary,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold,
-  },
-  subtitle: {
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.semibold,
-    marginTop: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  stat: { alignItems: 'center', flex: 1 },
-  statValue: {
-    color: colors.text,
-    fontSize: fontSize.lg,
-    fontFamily: fontFamily.displayBold,
-  },
-  statValueActive: { color: colors.primary },
-  statLabel: {
+    ...type.caption,
     color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold,
   },
-  statLabelActive: { color: colors.textSecondary },
+  valorCelda: { alignItems: 'flex-end', minWidth: 52 },
+  valor: {
+    ...type.stat,
+    fontFamily: fontFamily.bold,
+    fontSize: 19,
+    lineHeight: 24,
+  },
+  valorEtiqueta: {
+    ...type.label,
+    fontSize: 11,
+    lineHeight: 14,
+    color: colors.textMuted,
+  },
 });

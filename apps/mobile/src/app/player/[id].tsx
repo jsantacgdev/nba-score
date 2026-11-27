@@ -9,7 +9,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
@@ -87,6 +86,11 @@ function filasDePartidos(log: PlayerGameLogEntry[]): ListRow[] {
   return filas;
 }
 
+/** 1239 → "1.239" */
+function miles(n: number): string {
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
 function stat(value: number | null, decimals = 1): string {
   return value === null ? '—' : value.toFixed(decimals);
 }
@@ -139,7 +143,6 @@ export default function PlayerDetailScreen() {
 
   const [pickedSeason, setPickedSeason] = useState<string | null>(null);
   const [seasonPickerOpen, setSeasonPickerOpen] = useState(false);
-  const [mediasAbiertas, setMediasAbiertas] = useState(false);
 
   const careerSeasons = Array.from(new Set((career ?? []).map((c) => c.season)));
   const activeSeason =
@@ -211,11 +214,8 @@ export default function PlayerDetailScreen() {
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          title: `${player.firstName} ${player.lastName}`,
-        }}
-      />
+      {/* Sin título: el nombre ya está en grande en la cabecera */}
+      <Stack.Screen options={{ title: '' }} />
       <FlatList
         style={styles.container}
         data={rows}
@@ -270,42 +270,35 @@ export default function PlayerDetailScreen() {
                   <Text style={styles.equipoNombre}>{equipoActual.fullName}</Text>
                 </Pressable>
               )}
-              <View style={styles.headerMeta}>
-                {player.jerseyNumber && (
-                  <View style={styles.metaBadge}>
-                    <Text style={styles.metaBadgeText}>#{player.jerseyNumber}</Text>
-                  </View>
-                )}
-                <View style={styles.metaBadge}>
-                  <Text style={styles.metaBadgeText}>{getPositionName(player.position)}</Text>
-                </View>
+              {/* Dorsal, posición y draft en una sola línea de texto */}
+              <Text style={styles.metaLinea}>
+                {[
+                  player.jerseyNumber ? `#${player.jerseyNumber}` : null,
+                  getPositionName(player.position),
+                  isRetired ? 'Retirado' : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
                 {draft && (
-                  <Pressable
-                    onPress={() =>
-                      router.push({
-                        pathname: '/draft',
-                        params: { year: String(draft.draftYear) },
-                      })
-                    }
-                    style={({ pressed }) => [
-                      styles.metaBadge,
-                      styles.metaBadgeDraft,
-                      pressed && styles.metaBadgePressed,
-                    ]}
-                  >
-                    <Text style={styles.metaBadgeText}>
+                  <>
+                    {' · '}
+                    <Text
+                      style={styles.metaEnlace}
+                      accessibilityRole="link"
+                      onPress={() =>
+                        router.push({
+                          pathname: '/draft',
+                          params: { year: String(draft.draftYear) },
+                        })
+                      }
+                    >
                       {draft.overallPick && draft.overallPick > 0
-                        ? `${draft.overallPick}º Draft ${draft.draftYear}`
-                        : `Draft ${draft.draftYear}`}
+                        ? `${draft.overallPick}º del draft de ${draft.draftYear}`
+                        : `Draft de ${draft.draftYear}`}
                     </Text>
-                  </Pressable>
+                  </>
                 )}
-                {isRetired && (
-                  <View style={[styles.metaBadge, styles.metaBadgeRetired]}>
-                    <Text style={styles.metaBadgeText}>Retirado</Text>
-                  </View>
-                )}
-              </View>
+              </Text>
 
               <FichaDatos jugador={player} />
             </View>
@@ -319,14 +312,12 @@ export default function PlayerDetailScreen() {
                   params: { playerId: player.id },
                 })
               }
+              accessibilityRole="button"
               style={({ pressed }) => [
                 styles.compareButton,
                 pressed && styles.compareButtonPressed,
               ]}
             >
-              <View style={styles.vsIcon}>
-                <Text style={styles.vsIconText}>VS</Text>
-              </View>
               <Text style={styles.compareButtonText}>Comparar con otro jugador</Text>
             </Pressable>
 
@@ -355,29 +346,12 @@ export default function PlayerDetailScreen() {
                 rebotes, asistencias) y guarda los minutos y los
                 porcentajes de tiro para quien los busque. */}
             {carrera && carrera.gamesPlayed > 0 && (
-              <Animated.View
-                style={styles.careerCard}
-                layout={LinearTransition.duration(250)}
-              >
-                <Pressable
-                  onPress={() => setMediasAbiertas(!mediasAbiertas)}
-                  style={({ pressed }) => [styles.careerCardHeader, pressed && styles.careerCardPressed]}
-                >
-                  <Text style={styles.seasonTitle}>
-                    Medias de su carrera ({carrera.seasons}{' '}
-                    {carrera.seasons === 1 ? 'temporada' : 'temporadas'}
-                    {', '}
-                    {carrera.gamesPlayed} partidos)
-                  </Text>
-                  <Animated.View
-                    style={[
-                      styles.careerChevron,
-                      { transform: [{ rotate: mediasAbiertas ? '180deg' : '0deg' }] },
-                    ]}
-                  >
-                    <Ionicons name="chevron-down" size={18} color={colors.textSecondary} />
-                  </Animated.View>
-                </Pressable>
+              <View style={styles.careerCard}>
+                <Text style={styles.seasonTitle}>Medias de su carrera</Text>
+                <Text style={styles.cardSubtitulo}>
+                  {carrera.seasons} {carrera.seasons === 1 ? 'temporada' : 'temporadas'} ·{' '}
+                  {miles(carrera.gamesPlayed)} partidos
+                </Text>
 
                 <View style={styles.seasonStatsRow}>
                   <SeasonStat label="PTS" value={carrera.points} />
@@ -387,20 +361,14 @@ export default function PlayerDetailScreen() {
                   <SeasonStat label="TAP" value={carrera.blocks} />
                 </View>
 
-                {mediasAbiertas && (
-                  <Animated.View
-                    entering={FadeIn.duration(200)}
-                    exiting={FadeOut.duration(150)}
-                    style={styles.careerSecondRow}
-                  >
-                    <SeasonStat label="MIN" value={carrera.minutes} />
-                    <SeasonStat label="TC%" value={carrera.fieldGoalPct * 100} />
-                    <SeasonStat label="T3%" value={carrera.threePointPct * 100} />
-                    <SeasonStat label="TL%" value={carrera.freeThrowPct * 100} />
-                    <SeasonStat label="PÉR" value={carrera.turnovers} />
-                  </Animated.View>
-                )}
-              </Animated.View>
+                <View style={styles.careerSecondRow}>
+                  <SeasonStat label="MIN" value={carrera.minutes} />
+                  <SeasonStat label="TC%" value={carrera.fieldGoalPct * 100} />
+                  <SeasonStat label="T3%" value={carrera.threePointPct * 100} />
+                  <SeasonStat label="TL%" value={carrera.freeThrowPct * 100} />
+                  <SeasonStat label="PÉR" value={carrera.turnovers} />
+                </View>
+              </View>
             )}
 
             {/* Pestañas. Un retirado va directo a Carrera. */}
@@ -452,14 +420,14 @@ export default function PlayerDetailScreen() {
                   <View style={styles.barraTemporada}>
                     <Pressable
                       onPress={() => setSeasonPickerOpen(true)}
+                      accessibilityRole="button"
+                      accessibilityHint="Cambia la temporada"
                       style={({ pressed }) => [
                         styles.selectorTemporada,
                         pressed && styles.selectorPressed,
                       ]}
                     >
-                      <Ionicons name="calendar-outline" size={15} color={colors.primary} />
-                      <Text style={styles.selectorTexto}>{activeSeason}</Text>
-                      <Ionicons name="chevron-down" size={15} color={colors.textSecondary} />
+                      <Text style={styles.selectorTexto}>Temporada {activeSeason}</Text>
                     </Pressable>
                     {gameLog && gameLog.length > 0 && (
                       <Text style={styles.contadorPartidos}>
@@ -631,34 +599,24 @@ function MovementRow({ entry }: { entry: PlayerMovement }) {
       </View>
 
       <View style={styles.movementTeams}>
-        {desde ? (
+        {desde && (
           <View style={styles.movementTeam}>
             <TeamLogo logoUrl={desde.logoUrl} abbreviation={desde.abbreviation} size={24} />
             <Text style={styles.movementTeamText}>{desde.abbreviation}</Text>
           </View>
-        ) : (
-          <Text style={styles.movementSinOrigen}>—</Text>
         )}
 
-        <Ionicons name="arrow-forward" size={16} color={colors.textMuted} />
+        {/* La flecha solo tiene sentido con origen y destino: una firma
+            como agente libre es solo el equipo nuevo */}
+        {desde && hasta && <Ionicons name="arrow-forward" size={16} color={colors.textMuted} />}
 
-        {hasta ? (
+        {hasta && (
           <View style={styles.movementTeam}>
             <TeamLogo logoUrl={hasta.logoUrl} abbreviation={hasta.abbreviation} size={24} />
             <Text style={styles.movementTeamText}>{hasta.abbreviation}</Text>
           </View>
-        ) : (
-          <Text style={styles.movementSinOrigen}>—</Text>
         )}
 
-        {abrible && (
-          <Ionicons
-            name="chevron-forward"
-            size={16}
-            color={colors.textMuted}
-            style={styles.movementChevron}
-          />
-        )}
       </View>
     </Pressable>
   );
@@ -778,7 +736,6 @@ function EtapaRow({ etapa, onAbrir }: { etapa: SalaryStint; onAbrir: () => void 
         </Text>
       </View>
 
-      <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
     </Pressable>
   );
 }
@@ -853,15 +810,16 @@ function DetailTab({
   onPress: () => void;
 }) {
   return (
-    <Pressable onPress={onPress} style={[styles.detailTab, active && styles.detailTabActive]}>
-      <Text
-        style={[styles.detailTabText, active && styles.detailTabTextActive]}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.85}
-      >
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: active }}
+      style={({ pressed }) => [styles.detailTab, pressed && !active && styles.detailTabPressed]}
+    >
+      <Text style={[styles.detailTabText, active && styles.detailTabTextActive]} numberOfLines={1}>
         {label}
       </Text>
+      <View style={[styles.detailTabLinea, active && styles.detailTabLineaActiva]} />
     </Pressable>
   );
 }
@@ -1030,11 +988,9 @@ function SeccionPartidos({ label }: { label: string }) {
 function GameLogHeaderRow() {
   return (
     <View style={styles.gameLogHeader}>
-      <Text style={[styles.gameLogHeaderText, styles.colGameDate]}>FECHA</Text>
-      <Text style={[styles.gameLogHeaderText, styles.colGameMatch, styles.gameLogHeaderCentrado]}>
-        PARTIDO
-      </Text>
-      <Text style={[styles.gameLogHeaderText, styles.colGameResult]}>RES.</Text>
+      <Text style={[styles.gameLogHeaderText, styles.colGameDate]}>Fecha</Text>
+      <Text style={[styles.gameLogHeaderText, styles.colGameMatch]}>Rival</Text>
+      <Text style={[styles.gameLogHeaderText, styles.colGameResult]}>Resultado</Text>
       <Text style={[styles.gameLogHeaderText, styles.colGameMin]}>MIN</Text>
       <Text style={[styles.gameLogHeaderText, styles.colGameStat]}>PTS</Text>
       <Text style={[styles.gameLogHeaderText, styles.colGameStat]}>REB</Text>
@@ -1069,6 +1025,8 @@ function GameLogRow({
     : { abbr: '', logo: undefined };
   const primero = esLocal === false ? visitante : local;
   const segundo = esLocal === false ? local : visitante;
+  // El equipo del jugador ya se sabe: la fila solo nombra al rival
+  const rival = esLocal === false ? local : visitante;
 
   const propios = game ? (esLocal === false ? game.scoreAway : game.scoreHome) : 0;
   const ajenos = game ? (esLocal === false ? game.scoreHome : game.scoreAway) : 0;
@@ -1090,7 +1048,13 @@ function GameLogRow({
       </Text>
 
       <View style={[styles.colGameMatch, styles.gameLogMatchCell]}>
-        {game ? (
+        {game && esLocal !== undefined ? (
+          <>
+            <Text style={styles.gameLogVs}>{esLocal ? 'vs' : '@'}</Text>
+            <TeamChip abbr={rival.abbr} logo={rival.logo} />
+          </>
+        ) : game ? (
+          // Sin saber de qué lado jugaba, se nombran los dos
           <>
             <TeamChip abbr={primero.abbr} logo={primero.logo} />
             <Text style={styles.gameLogVs}>vs</Text>
@@ -1103,11 +1067,14 @@ function GameLogRow({
         )}
       </View>
 
-      <View style={styles.colGameResult}>
+      <View style={[styles.colGameResult, styles.gameLogResultCell]}>
         {hayResultado && (
-          <Text style={[styles.gameLogResult, gano ? styles.gameLogWin : styles.gameLogLoss]}>
-            {marcador}
-          </Text>
+          <>
+            <Text style={[styles.gameLogLetra, gano ? styles.gameLogWin : styles.gameLogLoss]}>
+              {gano ? 'V' : 'D'}
+            </Text>
+            <Text style={styles.gameLogResult}>{marcador}</Text>
+          </>
         )}
       </View>
 
@@ -1149,7 +1116,7 @@ const styles = StyleSheet.create({
   equipoNombre: {
     color: colors.textSecondary,
     fontSize: fontSize.md,
-    fontFamily: fontFamily.displaySemibold,
+    fontFamily: fontFamily.semibold,
   },
 
   etapaFila: {
@@ -1165,7 +1132,7 @@ const styles = StyleSheet.create({
   etapaRango: {
     color: colors.text,
     fontSize: fontSize.md,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
   },
   etapaEquipo: {
     color: colors.textMuted,
@@ -1175,9 +1142,9 @@ const styles = StyleSheet.create({
   },
   etapaDinero: { alignItems: 'flex-end' },
   etapaTotal: {
-    color: colors.primary,
+    color: colors.text,
     fontSize: fontSize.md,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
   },
   etapaTemporadas: {
     color: colors.textMuted,
@@ -1219,7 +1186,7 @@ const styles = StyleSheet.create({
   etapaModalTitulo: {
     color: colors.text,
     fontSize: fontSize.lg,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
   },
   etapaModalRango: {
     color: colors.textMuted,
@@ -1238,7 +1205,7 @@ const styles = StyleSheet.create({
     width: 76,
     color: colors.textSecondary,
     fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
+    fontFamily: fontFamily.semibold,
   },
   etapaTemporadaBarra: {
     flex: 1,
@@ -1263,7 +1230,7 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     color: colors.text,
     fontSize: fontSize.sm,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
   },
   etapaNota: {
     color: colors.textMuted,
@@ -1276,17 +1243,15 @@ const styles = StyleSheet.create({
 
   contratoResumen: {
     alignItems: 'center',
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.lg,
     marginBottom: spacing.sm,
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   contratoTotal: {
-    color: colors.primary,
-    fontSize: 30,
-    fontFamily: fontFamily.displayBold,
+    color: colors.text,
+    fontSize: 28,
+    fontFamily: fontFamily.bold,
   },
   contratoSubtitulo: {
     color: colors.textMuted,
@@ -1306,7 +1271,7 @@ const styles = StyleSheet.create({
     width: 62,
     color: colors.text,
     fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
+    fontFamily: fontFamily.semibold,
   },
   contratoEquipo: {
     flexDirection: 'row',
@@ -1336,7 +1301,7 @@ const styles = StyleSheet.create({
     textAlign: 'right',
     color: colors.text,
     fontSize: fontSize.sm,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
   },
 
   barraTemporada: {
@@ -1346,21 +1311,17 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   selectorTemporada: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
+    minHeight: 40,
+    justifyContent: 'center',
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.full,
+    borderRadius: radius.md,
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
-  selectorPressed: { opacity: 0.7 },
+  selectorPressed: { backgroundColor: colors.surfaceLight },
   selectorTexto: {
     color: colors.text,
     fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
+    fontFamily: fontFamily.semibold,
   },
   contadorPartidos: {
     color: colors.textMuted,
@@ -1378,7 +1339,7 @@ const styles = StyleSheet.create({
   datoValor: {
     color: colors.text,
     fontSize: fontSize.md,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
   },
   datoEtiqueta: {
     color: colors.textMuted,
@@ -1399,10 +1360,9 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
   },
   seccionPartidosTexto: {
-    color: colors.primary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displayBold,
-    letterSpacing: 0.5,
+    color: colors.textSecondary,
+    fontSize: 14,
+    fontFamily: fontFamily.semibold,
   },
   gameLogHeader: {
     flexDirection: 'row',
@@ -1414,26 +1374,24 @@ const styles = StyleSheet.create({
   },
   gameLogHeaderText: {
     color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold,
-    letterSpacing: 0.5,
+    fontSize: 11,
+    fontFamily: fontFamily.medium,
   },
   gameLogHeaderCentrado: { textAlign: 'center' },
   gameLogRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    minHeight: 52,
-    paddingVertical: spacing.md,
-    borderBottomWidth: 1,
+    minHeight: 48,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
   },
   gameLogRowPressed: { backgroundColor: colors.surface },
   gameLogRowDnp: { opacity: 0.45 },
 
   colGameDate: { width: 44 },
-  colGameMatch: { flex: 1, minWidth: 88 },
-  colGameResult: { width: 58, textAlign: 'center', alignItems: 'center' },
+  colGameMatch: { flex: 1, minWidth: 72 },
+  colGameResult: { width: 82 },
   colGameMin: { width: 46, textAlign: 'center' },
   colGameStat: { width: 26, textAlign: 'center' },
 
@@ -1445,38 +1403,50 @@ const styles = StyleSheet.create({
   gameLogMatchCell: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
+    gap: 6,
+  },
+  gameLogResultCell: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  gameLogLetra: {
+    width: 12,
+    fontSize: 13,
+    fontFamily: fontFamily.bold,
   },
   gameLogTeam: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
   },
-  gameLogLogo: { width: 14, height: 14 },
+  gameLogLogo: { width: 18, height: 18 },
   gameLogTeamText: {
     color: colors.text,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.displaySemibold,
+    fontSize: 14,
+    fontFamily: fontFamily.semibold,
   },
   gameLogVs: {
+    width: 18,
     color: colors.textMuted,
-    fontSize: 10,
+    fontSize: 13,
     fontFamily: fontFamily.regular,
   },
   gameLogResult: {
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold,
-    textAlign: 'center',
+    color: colors.textSecondary,
+    fontSize: 13,
+    fontFamily: fontFamily.regular,
+    fontVariant: ['tabular-nums'],
   },
   gameLogWin: { color: colors.success },
   gameLogLoss: { color: colors.danger },
   gameLogStat: {
-    color: colors.text,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
+    color: colors.textSecondary,
+    fontSize: 14,
+    fontFamily: fontFamily.medium,
+    fontVariant: ['tabular-nums'],
   },
-  gameLogPoints: { color: colors.primary },
+  gameLogPoints: { color: colors.text, fontFamily: fontFamily.bold },
   gameLogDnp: {
     flex: 1,
     textAlign: 'right',
@@ -1487,14 +1457,11 @@ const styles = StyleSheet.create({
   },
 
   movementRow: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
+    paddingVertical: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
   },
-  movementRowPressed: { opacity: 0.7 },
+  movementRowPressed: { backgroundColor: colors.surface },
   movementTop: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1506,14 +1473,8 @@ const styles = StyleSheet.create({
     fontSize: fontSize.xs,
     fontFamily: fontFamily.semibold,
   },
-  movementBadge: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  movementBadgeTrade: { borderColor: colors.primary },
+  movementBadge: {},
+  movementBadgeTrade: {},
   movementBadgeText: {
     color: colors.textSecondary,
     fontSize: fontSize.xs,
@@ -1532,7 +1493,7 @@ const styles = StyleSheet.create({
   movementTeamText: {
     color: colors.text,
     fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
+    fontFamily: fontFamily.semibold,
   },
   movementSinOrigen: {
     color: colors.textMuted,
@@ -1543,12 +1504,9 @@ const styles = StyleSheet.create({
   movementChevron: { marginLeft: 'auto' },
 
   injuryRow: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
+    paddingVertical: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
   },
   injuryTop: {
     flexDirection: 'row',
@@ -1559,16 +1517,10 @@ const styles = StyleSheet.create({
     flex: 1,
     color: colors.text,
     fontSize: fontSize.md,
-    fontFamily: fontFamily.displaySemibold,
+    fontFamily: fontFamily.semibold,
   },
-  injuryBadge: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  injuryBadgeCurrent: { borderColor: colors.danger },
+  injuryBadge: {},
+  injuryBadgeCurrent: {},
   injuryBadgeText: {
     color: colors.textSecondary,
     fontSize: fontSize.xs,
@@ -1601,14 +1553,21 @@ const styles = StyleSheet.create({
 
   playerName: {
     color: colors.text,
-    fontSize: fontSize.xl,
-    fontFamily: fontFamily.displayBold,
+    fontSize: 24,
+    fontFamily: fontFamily.bold,
+    letterSpacing: -0.3,
     textAlign: 'center',
   },
-  headerMeta: {
-    flexDirection: 'row',
-    gap: spacing.xs,
+  metaLinea: {
+    color: colors.textSecondary,
+    fontSize: 14,
+    fontFamily: fontFamily.regular,
+    textAlign: 'center',
     marginTop: spacing.sm,
+  },
+  metaEnlace: {
+    color: colors.primary,
+    fontFamily: fontFamily.medium,
   },
   metaBadge: {
     backgroundColor: colors.surfaceLight,
@@ -1624,20 +1583,16 @@ const styles = StyleSheet.create({
 
   // Botón Comparar
   compareButton: {
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surface,
-    paddingVertical: spacing.md,
+    minHeight: 48,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    gap: spacing.sm,
-    marginBottom: spacing.lg,
+    marginBottom: spacing.sm,
   },
   compareButtonPressed: {
-    opacity: 0.7,
+    backgroundColor: colors.surfaceLight,
   },
   compareButtonText: {
     color: colors.text,
@@ -1655,7 +1610,7 @@ const styles = StyleSheet.create({
   vsIconText: {
     color: colors.background,
     fontSize: fontSize.xs,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
     letterSpacing: 0.5,
   },
 
@@ -1663,14 +1618,12 @@ const styles = StyleSheet.create({
   maximosCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+    padding: spacing.lg,
     marginTop: spacing.md,
   },
   maximosTitulo: {
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
+    color: colors.text,
+    fontSize: 15,
     fontFamily: fontFamily.semibold,
     marginBottom: spacing.md,
   },
@@ -1683,7 +1636,7 @@ const styles = StyleSheet.create({
   maximoValor: {
     color: colors.text,
     fontSize: fontSize.xl,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
   },
   maximoEtiqueta: {
     color: colors.textMuted,
@@ -1704,10 +1657,15 @@ const styles = StyleSheet.create({
   careerCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginTop: spacing.lg,
+    padding: spacing.lg,
+    marginTop: spacing.md,
+  },
+  cardSubtitulo: {
+    color: colors.textMuted,
+    fontSize: 13,
+    fontFamily: fontFamily.regular,
+    marginTop: 2,
+    marginBottom: spacing.md,
   },
   careerCardHeader: {
     flexDirection: 'row',
@@ -1725,15 +1683,11 @@ const styles = StyleSheet.create({
   careerSecondRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: spacing.md,
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
+    marginTop: spacing.lg,
   },
   seasonTitle: {
-    flexShrink: 1,
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
+    color: colors.text,
+    fontSize: 15,
     fontFamily: fontFamily.semibold,
   },
   seasonStatsRow: {
@@ -1742,9 +1696,10 @@ const styles = StyleSheet.create({
   },
   seasonStat: { alignItems: 'center', flex: 1 },
   seasonStatValue: {
-    color: colors.primary,
-    fontSize: fontSize.xl,
-    fontFamily: fontFamily.displayBold,
+    color: colors.text,
+    fontSize: 19,
+    fontFamily: fontFamily.bold,
+    fontVariant: ['tabular-nums'],
   },
   seasonStatLabel: {
     color: colors.textMuted,
@@ -1788,15 +1743,13 @@ const styles = StyleSheet.create({
   palmaresCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.md,
     marginTop: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   palmaresTitle: {
     color: colors.text,
-    fontSize: fontSize.md,
-    fontFamily: fontFamily.displayBold,
+    fontSize: 15,
+    fontFamily: fontFamily.semibold,
     paddingHorizontal: spacing.md,
     marginBottom: spacing.sm,
   },
@@ -1830,7 +1783,7 @@ const styles = StyleSheet.create({
   palmaresBadgeText: {
     color: colors.background,
     fontSize: fontSize.xs,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
   },
   palmaresLabel: {
     color: colors.text,
@@ -1852,34 +1805,36 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     marginTop: spacing.lg,
     marginBottom: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
   },
   detailTabs: {
     flexDirection: 'row',
-    gap: spacing.sm,
-    alignItems: 'center',
   },
   detailTab: {
-    paddingVertical: spacing.sm,
+    minHeight: 48,
+    paddingTop: spacing.md,
     paddingHorizontal: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.full,
+    justifyContent: 'space-between',
     alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
   },
-  detailTabActive: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
+  detailTabPressed: { backgroundColor: colors.surface },
   detailTabText: {
-    color: colors.textSecondary,
-    fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
+    color: colors.textMuted,
+    fontSize: 15,
+    fontFamily: fontFamily.semibold,
   },
   detailTabTextActive: {
     color: colors.text,
   },
+  detailTabLinea: {
+    height: 3,
+    alignSelf: 'stretch',
+    borderTopLeftRadius: 2,
+    borderTopRightRadius: 2,
+    backgroundColor: 'rgba(0,0,0,0)',
+  },
+  detailTabLineaActiva: { backgroundColor: colors.primary },
 
   careerTable: {
     flexDirection: 'row',
@@ -1903,7 +1858,7 @@ const styles = StyleSheet.create({
   careerHeaderText: {
     color: colors.textMuted,
     fontSize: fontSize.xs,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
     letterSpacing: 0.5,
   },
   careerRow: {
@@ -1935,11 +1890,11 @@ const styles = StyleSheet.create({
   careerTeamText: {
     color: colors.text,
     fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
+    fontFamily: fontFamily.semibold,
   },
   careerStat: {
     color: colors.text,
     fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
+    fontFamily: fontFamily.semibold,
   },
 });
