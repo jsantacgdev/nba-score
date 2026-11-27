@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { sinRepetidos } from './duplicados';
 import type { FeedEntry, FeedKind } from '@/types/domain';
 
 /**
@@ -17,7 +18,14 @@ export async function fetchNovedades(limit = 60, kind?: FeedKind): Promise<FeedE
   });
   if (error) throw error;
 
-  return (data ?? []).map((row) => ({
+  // Solo los movimientos pueden venir repetidos (ver duplicados.ts)
+  const filas = sinRepetidos(data ?? [], (row) =>
+    row.kind === 'movement' && row.deal_id
+      ? `${row.deal_id}|${row.player_id ?? row.title}|${row.team_id}`
+      : null,
+  );
+
+  return filas.map((row) => ({
     kind: row.kind as FeedKind,
     id: row.id,
     happenedAt: new Date(row.happened_at),
