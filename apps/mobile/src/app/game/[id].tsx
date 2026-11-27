@@ -9,7 +9,7 @@ import { useEstadisticasPorCuarto, useEventoEspn } from '@/hooks/useLive';
 import { useGameDetail } from '@/hooks/useGameDetail';
 import { useTeamInjuries } from '@/hooks/useTeamRoster';
 import { esBaja, estadoLesion, tituloLesion } from '@/constants/injuries';
-import { formatMinutes, formatShortDate, formatTime } from '@/lib/format';
+import { formatMinutes, formatShortDate, formatTime, tieneSegundos } from '@/lib/format';
 import { colors, fontFamily, radius, spacing, type } from '@/constants/theme';
 import { teamColor, withAlpha } from '@/constants/teamColors';
 import { SectionHeader } from '@/components/ui/SectionHeader';
@@ -803,7 +803,7 @@ function TeamBoxScore({
     (a, b) => b.points - a.points || b.minutes - a.minutes,
   );
   // Un solo formato por tabla: con segundos solo si el dato los trae
-  const conSegundos = roster.some((p) => !Number.isInteger(p.minutes));
+  const conSegundos = roster.some(tieneSegundos);
 
   return (
     <View style={styles.boxScoreSection}>
@@ -881,7 +881,7 @@ function Banquillo({
   onDetalle: (jugador: GameBoxScoreEntry) => void;
 }) {
   if (jugadores.length === 0) return null;
-  const conSegundos = jugadores.some((p) => !Number.isInteger(p.minutes));
+  const conSegundos = jugadores.some(tieneSegundos);
 
   return (
     <View style={styles.banquillo}>

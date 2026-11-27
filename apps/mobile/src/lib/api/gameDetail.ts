@@ -68,7 +68,9 @@ function mapBoxScoreEntry(
     lastName: player.last_name,
     photoUrl: player.photo_url ?? undefined,
     teamId: player.team_id ?? '',
-    minutes: log.minutes ?? 0,
+    // Con los segundos exactos, los minutos salen de ellos y no del redondeo
+    minutes: log.seconds_played != null ? log.seconds_played / 60 : (log.minutes ?? 0),
+    seconds: log.seconds_played ?? undefined,
     points: log.points ?? 0,
     rebounds: log.rebounds ?? 0,
     assists: log.assists ?? 0,
