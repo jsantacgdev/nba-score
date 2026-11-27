@@ -40,7 +40,7 @@ export default function TeamsScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <FlatList
         data={[]}
-        renderItem={null}
+        renderItem={() => null}
         ListHeaderComponent={
           <View style={styles.content}>
             <View style={styles.titleRow}>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useIsFocused } from '@react-navigation/native';
+import { useIsFocused } from 'expo-router';
 import { GameCard } from '@/components/game/GameCard';
 import { DateSelector } from '@/components/game/DateSelector';
 import { useGamesByDate } from '@/hooks/useGamesByDate';
@@ -74,12 +74,12 @@ export default function GamesScreen() {
       />
       <FlatList
         data={[]}
-        renderItem={null}
+        renderItem={() => null}
         contentContainerStyle={styles.listContent}
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
-            onRefresh={refetch}
+            onRefresh={() => void refetch()}
             tintColor={colors.primary}
             colors={[colors.primary]}
           />

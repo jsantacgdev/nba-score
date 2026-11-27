@@ -154,12 +154,12 @@ export default function FavoritesScreen() {
         (upcoming.length > 0 || past.length > 0) && (
           <FlatList
             data={[]}
-            renderItem={null}
+            renderItem={() => null}
             contentContainerStyle={styles.listContent}
             refreshControl={
               <RefreshControl
                 refreshing={isRefetching}
-                onRefresh={refetch}
+                onRefresh={() => void refetch()}
                 tintColor={colors.primary}
                 colors={[colors.primary]}
               />
