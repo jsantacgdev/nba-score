@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
-import { Ionicons } from '@expo/vector-icons';
 import { GameCard } from '@/components/game/GameCard';
 import { formatShortDate } from '@/lib/format';
 import type { Game } from '@/types/domain';
@@ -30,19 +29,10 @@ export function CollapsibleDaySection({
         accessibilityState={{ expanded }}
         style={({ pressed }) => [styles.header, pressed && styles.headerPressed]}
       >
-        <View style={styles.headerLeft}>
-          <Text style={styles.dateLabel}>{formatShortDate(date)}</Text>
-          <Text style={styles.gameCount}>
-            {games.length} {games.length === 1 ? 'partido' : 'partidos'}
-          </Text>
-        </View>
-        <Animated.View
-          style={{
-            transform: [{ rotate: expanded ? '180deg' : '0deg' }],
-          }}
-        >
-          <Ionicons name="chevron-down" size={20} color={colors.textSecondary} />
-        </Animated.View>
+        <Text style={styles.dateLabel}>{formatShortDate(date)}</Text>
+        <Text style={styles.gameCount}>
+          {games.length} {games.length === 1 ? 'partido' : 'partidos'}
+        </Text>
       </Pressable>
 
       {expanded && (
@@ -76,11 +66,6 @@ const styles = StyleSheet.create({
   },
   headerPressed: {
     backgroundColor: colors.surfaceLight,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: spacing.sm,
   },
   dateLabel: {
     ...type.teamName,

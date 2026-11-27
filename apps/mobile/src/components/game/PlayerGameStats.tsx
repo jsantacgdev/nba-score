@@ -1,5 +1,6 @@
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { PlayerAvatar } from '@/components/ui/PlayerAvatar';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { usePaddingInferior } from '@/hooks/useBottomInset';
@@ -220,6 +221,18 @@ export function PlayerGameStats({
               </View>
             </ScrollView>
           )}
+
+          {/* Un toque en la tabla trae aquí; la ficha queda a un toque más */}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              onCerrar();
+              router.push({ pathname: '/player/[id]', params: { id: jugador.playerId } });
+            }}
+            style={({ pressed }) => [styles.verFicha, pressed && styles.verFichaPressed]}
+          >
+            <Text style={styles.verFichaTexto}>Ver ficha completa</Text>
+          </Pressable>
         </Pressable>
       </Pressable>
     </Modal>
@@ -247,6 +260,21 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.lg,
     maxHeight: '88%',
   },
+  verFicha: {
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceLight,
+  },
+  verFichaPressed: { backgroundColor: colors.border },
+  verFichaTexto: {
+    fontFamily: fontFamily.semibold,
+    fontSize: 15,
+    color: colors.text,
+  },
   handle: {
     alignSelf: 'center',
     width: 40,
@@ -271,7 +299,7 @@ const styles = StyleSheet.create({
   nombre: {
     color: colors.text,
     fontSize: fontSize.md,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
   },
   cabeceraMeta: {
     flexDirection: 'row',
@@ -282,7 +310,7 @@ const styles = StyleSheet.create({
   metaTexto: {
     color: colors.textSecondary,
     fontSize: fontSize.xs,
-    fontFamily: fontFamily.displaySemibold,
+    fontFamily: fontFamily.semibold,
   },
   cuerpo: {
     paddingHorizontal: spacing.lg,
@@ -305,13 +333,13 @@ const styles = StyleSheet.create({
     width: ANCHO_ETIQUETA,
     color: colors.textMuted,
     fontSize: fontSize.xs,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
     letterSpacing: 0.5,
   },
   cabeceraCelda: {
     color: colors.textMuted,
     fontSize: fontSize.xs,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
     letterSpacing: 0.5,
     textAlign: 'center',
   },
@@ -326,10 +354,10 @@ const styles = StyleSheet.create({
   valor: {
     color: colors.text,
     fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
+    fontFamily: fontFamily.semibold,
   },
   valorTotal: {
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
   },
   pie: {
     flexDirection: 'row',
@@ -342,12 +370,12 @@ const styles = StyleSheet.create({
   sueltoValor: {
     color: colors.text,
     fontSize: fontSize.lg,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
   },
   sueltoEtiqueta: {
     color: colors.textMuted,
     fontSize: 10,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
     letterSpacing: 0.5,
   },
   nota: {

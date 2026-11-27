@@ -23,10 +23,8 @@ export default function TabsLayout() {
         },
         tabBarLabelStyle: {
           ...type.label,
-          // 11 px y poco tracking: "CLASIFICACIÓN" tiene que caber en un quinto de pantalla.
           fontSize: 11,
           lineHeight: 14,
-          letterSpacing: 0.4,
         },
       }}
     >

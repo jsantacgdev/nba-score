@@ -99,6 +99,37 @@ export function teamColor(abbreviation: string | undefined): string {
   return color;
 }
 
+/** Gris claro para el visitante cuando su color choca con el del local. */
+const NEUTRO_CLARO = '#A9ADB6';
+const DISTANCIA_MINIMA = 110;
+
+function distancia(a: string, b: string): number {
+  const na = parseInt(a.slice(1), 16);
+  const nb = parseInt(b.slice(1), 16);
+  const dr = ((na >> 16) & 255) - ((nb >> 16) & 255);
+  const dg = ((na >> 8) & 255) - ((nb >> 8) & 255);
+  const db = (na & 255) - (nb & 255);
+  return Math.sqrt(dr * dr + dg * dg + db * db);
+}
+
+/**
+ * Colores de dos equipos que comparten una barra (probabilidad, balance).
+ * Bulls y Rockets son los dos rojos: si se parecen demasiado, el visitante
+ * pasa a gris para que la barra se pueda leer.
+ */
+export function coloresEnfrentados(
+  visitante: string | undefined,
+  local: string | undefined,
+): { visitante: string; local: string } {
+  const colorVisitante = teamColor(visitante);
+  const colorLocal = teamColor(local);
+  return {
+    visitante:
+      distancia(colorVisitante, colorLocal) < DISTANCIA_MINIMA ? NEUTRO_CLARO : colorVisitante,
+    local: colorLocal,
+  };
+}
+
 /** '#RRGGBB' + opacidad → 'rgba(...)'. */
 export function withAlpha(hex: string, alpha: number): string {
   const n = parseInt(hex.slice(1), 16);
