@@ -82,7 +82,7 @@ export default function SearchScreen() {
       {hasQuery && hasResults && (
         <FlatList
           data={[]}
-          renderItem={null}
+          renderItem={() => null}
           contentContainerStyle={[styles.listContent, paddingInferior]}
           keyboardShouldPersistTaps="handled"
           ListHeaderComponent={

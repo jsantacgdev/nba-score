@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { type ComponentRef, useEffect, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -31,7 +31,7 @@ export function DateSelector({
   daysForward = 60,
   gameCounts,
 }: Props) {
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const today = startOfDay(new Date());
 
   const days: Date[] = [];
