@@ -12,6 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
+import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { PlayerAvatar } from '@/components/ui/PlayerAvatar';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { Trophy, awardLabel } from '@/components/ui/Trophy';
@@ -37,7 +38,7 @@ import {
 import { getPositionName } from '@/constants/positions';
 import { estadoLesion, tituloLesion } from '@/constants/injuries';
 import { sentidoMovimiento, tipoMovimiento } from '@/constants/movements';
-import { formatDateDMY, formatDayMonth, formatMinutes } from '@/lib/format';
+import { formatDateDMY, formatDayMonth, formatMinutosFila } from '@/lib/format';
 import { usePaddingInferior } from '@/hooks/useBottomInset';
 import { colors, fontFamily, fontSize, radius, spacing } from '@/constants/theme';
 import type {
@@ -141,6 +142,7 @@ export default function PlayerDetailScreen() {
   const lesionado = (lesiones ?? []).some((l) => l.isCurrent);
   const { data: draft } = usePlayerDraft(playerId);
 
+  const [mediasAbiertas, setMediasAbiertas] = useState(false);
   const [pickedSeason, setPickedSeason] = useState<string | null>(null);
   const [seasonPickerOpen, setSeasonPickerOpen] = useState(false);
 
@@ -293,8 +295,8 @@ export default function PlayerDetailScreen() {
                       }
                     >
                       {draft.overallPick && draft.overallPick > 0
-                        ? `${draft.overallPick}º del draft de ${draft.draftYear}`
-                        : `Draft de ${draft.draftYear}`}
+                        ? `${draft.overallPick}ª draft ${draft.draftYear}`
+                        : `Draft ${draft.draftYear}`}
                     </Text>
                   </>
                 )}
@@ -346,12 +348,25 @@ export default function PlayerDetailScreen() {
                 rebotes, asistencias) y guarda los minutos y los
                 porcentajes de tiro para quien los busque. */}
             {carrera && carrera.gamesPlayed > 0 && (
-              <View style={styles.careerCard}>
-                <Text style={styles.seasonTitle}>Medias de su carrera</Text>
-                <Text style={styles.cardSubtitulo}>
-                  {carrera.seasons} {carrera.seasons === 1 ? 'temporada' : 'temporadas'} ·{' '}
-                  {miles(carrera.gamesPlayed)} partidos
-                </Text>
+              <Animated.View style={styles.careerCard} layout={LinearTransition.duration(250)}>
+                {/* La cabecera pliega y despliega; "Ver más" lo dice con
+                    palabras en vez de con una flecha */}
+                <Pressable
+                  onPress={() => setMediasAbiertas(!mediasAbiertas)}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: mediasAbiertas }}
+                  hitSlop={8}
+                  style={({ pressed }) => [styles.careerCardHeader, pressed && styles.careerCardPressed]}
+                >
+                  <View style={styles.careerCardTitulos}>
+                    <Text style={styles.seasonTitle}>Medias de su carrera</Text>
+                    <Text style={styles.cardSubtitulo}>
+                      {carrera.seasons} {carrera.seasons === 1 ? 'temporada' : 'temporadas'} ·{' '}
+                      {miles(carrera.gamesPlayed)} partidos
+                    </Text>
+                  </View>
+                  <Text style={styles.careerToggle}>{mediasAbiertas ? 'Ver menos' : 'Ver más'}</Text>
+                </Pressable>
 
                 <View style={styles.seasonStatsRow}>
                   <SeasonStat label="PTS" value={carrera.points} />
@@ -361,14 +376,20 @@ export default function PlayerDetailScreen() {
                   <SeasonStat label="TAP" value={carrera.blocks} />
                 </View>
 
-                <View style={styles.careerSecondRow}>
-                  <SeasonStat label="MIN" value={carrera.minutes} />
-                  <SeasonStat label="TC%" value={carrera.fieldGoalPct * 100} />
-                  <SeasonStat label="T3%" value={carrera.threePointPct * 100} />
-                  <SeasonStat label="TL%" value={carrera.freeThrowPct * 100} />
-                  <SeasonStat label="PÉR" value={carrera.turnovers} />
-                </View>
-              </View>
+                {mediasAbiertas && (
+                  <Animated.View
+                    entering={FadeIn.duration(200)}
+                    exiting={FadeOut.duration(150)}
+                    style={styles.careerSecondRow}
+                  >
+                    <SeasonStat label="MIN" value={carrera.minutes} />
+                    <SeasonStat label="TC%" value={carrera.fieldGoalPct * 100} />
+                    <SeasonStat label="T3%" value={carrera.threePointPct * 100} />
+                    <SeasonStat label="TL%" value={carrera.freeThrowPct * 100} />
+                    <SeasonStat label="PÉR" value={carrera.turnovers} />
+                  </Animated.View>
+                )}
+              </Animated.View>
             )}
 
             {/* Pestañas. Un retirado va directo a Carrera. */}
@@ -1053,7 +1074,7 @@ function GameLogRow({
             {/* Casa o avión: dónde se juega */}
             <Ionicons
               name={esLocal ? 'home' : 'airplane'}
-              size={18}
+              size={15}
               color={colors.textMuted}
               style={styles.gameLogDonde}
               accessibilityLabel={esLocal ? 'En casa' : 'Fuera'}
@@ -1087,7 +1108,7 @@ function GameLogRow({
 
       {jugo ? (
         <>
-          <Text style={[styles.gameLogStat, styles.colGameMin]}>{formatMinutes(entry.minutes)}</Text>
+          <Text style={[styles.gameLogStat, styles.colGameMin]}>{formatMinutosFila(entry)}</Text>
           <Text style={[styles.gameLogStat, styles.gameLogPoints, styles.colGameStat]}>
             {entry.points}
           </Text>
@@ -1371,6 +1392,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: fontFamily.semibold,
   },
+  // Las columnas fijas suman 225dp más 18 de huecos: en un móvil de 360dp
+  // (328 útiles) quedan 85 para el rival, y su contenido ocupa unos 77
   gameLogHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1396,11 +1419,14 @@ const styles = StyleSheet.create({
   gameLogRowPressed: { backgroundColor: colors.surface },
   gameLogRowDnp: { opacity: 0.45 },
 
-  colGameDate: { width: 42 },
-  colGameMatch: { flex: 1, minWidth: 72 },
-  colGameResult: { width: 82 },
-  colGameMin: { width: 46, textAlign: 'center' },
-  colGameStat: { width: 26, textAlign: 'center' },
+  colGameDate: { width: 32 },
+  // minWidth 0 y overflow hidden: si un día no cabe, se recorta el rival
+  // en lugar de pintarse encima del resultado
+  colGameMatch: { flex: 1, minWidth: 0, overflow: 'hidden' },
+  // "D 128-119" mide unos 71 y "34:47" unos 39; "REB" en la cabecera, 24
+  colGameResult: { width: 74 },
+  colGameMin: { width: 44, textAlign: 'center' },
+  colGameStat: { width: 25, textAlign: 'center' },
 
   gameLogDate: {
     color: colors.textMuted,
@@ -1410,31 +1436,33 @@ const styles = StyleSheet.create({
   gameLogMatchCell: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
   },
   gameLogResultCell: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 3,
   },
   gameLogLetra: {
-    width: 12,
+    width: 10,
     fontSize: 13,
     fontFamily: fontFamily.bold,
   },
   gameLogTeam: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: 3,
+    flexShrink: 1,
   },
-  gameLogLogo: { width: 22, height: 22 },
+  gameLogLogo: { width: 20, height: 20 },
   gameLogTeamText: {
+    flexShrink: 1,
     color: colors.text,
     fontSize: 14,
     fontFamily: fontFamily.semibold,
   },
   gameLogDonde: {
-    width: 22,
+    width: 16,
     textAlign: 'center',
   },
   gameLogVs: {
@@ -1683,10 +1711,13 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: spacing.sm,
-    marginBottom: spacing.md,
   },
-  careerChevron: {
-    marginTop: 1,
+  careerCardTitulos: { flex: 1 },
+  careerToggle: {
+    color: colors.primary,
+    fontSize: 13,
+    fontFamily: fontFamily.medium,
+    paddingTop: 2,
   },
   careerCardPressed: {
     opacity: 0.7,

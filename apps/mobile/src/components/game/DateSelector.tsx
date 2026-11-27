@@ -131,13 +131,16 @@ export function DateSelector({
 }
 
 const styles = StyleSheet.create({
+  // El margen va en el contenido y no en la tira: en pantallas de 360dp
+  // Android medía la tira sin el margen de abajo y cortaba las fechas.
   container: {
     flexGrow: 0,
-    paddingVertical: spacing.sm,
+    flexShrink: 0,
   },
   daysList: {
     gap: DAY_ITEM_GAP,
     paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
   },
   dayItem: {
     width: DAY_ITEM_WIDTH,

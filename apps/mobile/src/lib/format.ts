@@ -122,6 +122,20 @@ export function formatMinutes(
 }
 
 /**
+ * ¿Trae segundos esta fila de box score? Sí si se guardaron los exactos
+ * (seconds) o si los minutos llevan decimales. Con 34:00 justos, minutes es
+ * entero y solo seconds lo delata.
+ */
+export function tieneSegundos(fila: { minutes: number; seconds?: number }): boolean {
+  return fila.seconds !== undefined || !Number.isInteger(fila.minutes);
+}
+
+/** Minutos de una fila suelta: "31:29" si se saben los segundos, "34" si no. */
+export function formatMinutosFila(fila: { minutes: number; seconds?: number }): string {
+  return formatMinutes(fila.minutes, tieneSegundos(fila));
+}
+
+/**
  * "hace 20 min", "hace 3 h", "ayer" o la fecha.
  *
  * Solo lo usa el hilo de novedades, donde lo que importa es si algo acaba

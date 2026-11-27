@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { PlayerAvatar } from '@/components/ui/PlayerAvatar';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { usePaddingInferior } from '@/hooks/useBottomInset';
-import { formatMinutes } from '@/lib/format';
+import { formatMinutosFila } from '@/lib/format';
 import type { LineaCuarto } from '@/lib/liveBoxScore';
 import { colors, fontFamily, fontSize, radius, spacing } from '@/constants/theme';
 import type { GameBoxScoreEntry } from '@/types/domain';
@@ -141,7 +141,7 @@ export function PlayerGameStats({
                 )}
                 {equipoAbbr && <Text style={styles.metaTexto}>{equipoAbbr}</Text>}
                 {jugo && (
-                  <Text style={styles.metaTexto}>· {formatMinutes(jugador.minutes)} min</Text>
+                  <Text style={styles.metaTexto}>· {formatMinutosFila(jugador)} min</Text>
                 )}
               </View>
             </View>
@@ -212,7 +212,7 @@ export function PlayerGameStats({
               )}
 
               <View style={styles.pie}>
-                <Suelto etiqueta="MIN" valor={formatMinutes(jugador.minutes)} />
+                <Suelto etiqueta="MIN" valor={formatMinutosFila(jugador)} />
                 <Suelto
                   etiqueta="+/-"
                   valor={jugador.plusMinus > 0 ? `+${jugador.plusMinus}` : `${jugador.plusMinus}`}
