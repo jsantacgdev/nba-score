@@ -262,15 +262,14 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.md,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: colors.primary,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceLight,
   },
-  verBotonPressed: { opacity: 0.6 },
+  verBotonPressed: { backgroundColor: colors.border },
   verBotonTexto: {
     color: colors.primary,
     fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
+    fontFamily: fontFamily.semibold,
   },
   historico: {
     width: '100%',
@@ -308,7 +307,7 @@ const styles = StyleSheet.create({
     width: 58,
     color: colors.textMuted,
     fontSize: fontSize.xs,
-    fontFamily: fontFamily.displaySemibold,
+    fontFamily: fontFamily.semibold,
   },
   historicoLogo: { width: 18, height: 18 },
   historicoNombre: {
@@ -319,7 +318,7 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    backgroundColor: colors.scrim,
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing.xl,
@@ -330,8 +329,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.surface,
     borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
     padding: spacing.xl,
   },
   cardArt: {
@@ -342,7 +339,7 @@ const styles = StyleSheet.create({
   cardTitle: {
     color: colors.text,
     fontSize: fontSize.lg,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
     textAlign: 'center',
   },
   cardCount: {
@@ -354,7 +351,7 @@ const styles = StyleSheet.create({
   cardSeason: {
     color: colors.primary,
     fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
+    fontFamily: fontFamily.semibold,
     textAlign: 'center',
     marginTop: spacing.xs,
   },

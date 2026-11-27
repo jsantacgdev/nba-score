@@ -167,7 +167,7 @@ export function SalaryRulesModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    backgroundColor: colors.scrim,
     justifyContent: 'flex-end',
   },
   sheet: {
@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
   titulo: {
     color: colors.text,
     fontSize: fontSize.xl,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
   },
   intro: {
     color: colors.textSecondary,
@@ -210,8 +210,6 @@ const styles = StyleSheet.create({
   tramo: {
     backgroundColor: colors.background,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
     padding: spacing.md,
   },
   // El que afecta al equipo se destaca del resto
@@ -224,13 +222,13 @@ const styles = StyleSheet.create({
   tramoNombre: {
     color: colors.text,
     fontSize: fontSize.md,
-    fontFamily: fontFamily.displayBold,
+    fontFamily: fontFamily.bold,
   },
   tramoNombreActivo: { color: colors.primary },
   tramoValor: {
     color: colors.textSecondary,
     fontSize: fontSize.sm,
-    fontFamily: fontFamily.displaySemibold,
+    fontFamily: fontFamily.semibold,
   },
   marca: {
     flexDirection: 'row',
