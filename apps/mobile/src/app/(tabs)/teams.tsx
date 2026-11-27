@@ -53,7 +53,7 @@ export default function TeamsScreen() {
               <View style={styles.titleActions}>
                 {/* Unico acceso a favoritos desde que dejo de ser pestaña */}
                 <Pressable
-                  onPress={() => router.push('/(tabs)/favorites')}
+                  onPress={() => router.push('/favorites')}
                   accessibilityRole="button"
                   accessibilityLabel="Favoritos"
                   hitSlop={8}

@@ -33,6 +33,12 @@ Notifications.setNotificationHandler({
   }),
 });
 
+// Las pestañas quedan siempre debajo. Al abrir la app desde una
+// notificación o un enlace, "atrás" vuelve a ellas en vez de cerrar la app.
+export const unstable_settings = {
+  anchor: '(tabs)',
+};
+
 export default function RootLayout() {
   useEffect(() => {
     const sub = Notifications.addNotificationResponseReceivedListener((respuesta) => {
@@ -101,6 +107,9 @@ export default function RootLayout() {
                 animation: 'slide_from_bottom',
               }}
             />
+            {/* Favoritos no es pestaña: con expo-router 58 una pestaña oculta
+                con href: null redirige a la primera y no se podía abrir */}
+            <Stack.Screen name="favorites" options={{ title: '' }} />
             <Stack.Screen
               name="compare/[ids]"
               options={{
