@@ -190,7 +190,12 @@ export default function TeamDetailScreen() {
                 <View style={styles.gamesSection}>
                   <SectionHeader title="Próximos partidos" />
                   {upcomingGames.map((g) => (
-                    <CompactGameRow key={g.id} game={g} equipoId={teamId} />
+                    <CompactGameRow
+                      key={g.id}
+                      game={g}
+                      equipoId={teamId}
+                      conferencia={team?.conference}
+                    />
                   ))}
                 </View>
               )}
@@ -199,7 +204,12 @@ export default function TeamDetailScreen() {
                 <View style={styles.gamesSection}>
                   <SectionHeader title="Partidos anteriores" />
                   {pastGames.map((g) => (
-                    <CompactGameRow key={g.id} game={g} equipoId={teamId} />
+                    <CompactGameRow
+                      key={g.id}
+                      game={g}
+                      equipoId={teamId}
+                      conferencia={team?.conference}
+                    />
                   ))}
                 </View>
               )}
