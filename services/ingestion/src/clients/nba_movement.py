@@ -55,12 +55,32 @@ def _id(value) -> str | None:
         texto = str(value).strip()
         return texto or None
 
+def clave_estable(deal: str, player_id: str | None, team_id: str | None, orden: str | None) -> str:
+    """
+    Identificador de la fila que sobrevive a las correcciones de la NBA.
+
+    La NBA retoca filas ya publicadas: cambia la posicion ("waived forward
+    X" pasa a "waived  X"), el nombre o incluso la fecha. Antes el id salia
+    de un hash que incluia el texto y la fecha, asi que cada retoque creaba
+    una fila nueva y la vieja se quedaba al lado.
+
+    Esto usa solo lo que no cambia: la operacion (GroupSort), el jugador,
+    el equipo y Additional_Sort, que en los traspasos es el equipo de
+    origen y separa las elecciones de draft que un equipo recibe de dos
+    equipos distintos en la misma operacion. Los cuatro juntos no se
+    repiten en todo el feed.
+    """
+    semilla = f"{deal}|{player_id}|{team_id}|{orden}"
+    return hashlib.md5(semilla.encode("utf-8")).hexdigest()
+
+
 def get_player_movement() -> list[dict]:
     response = httpx.get(URL, headers=HEADERS, timeout=90)
     response.raise_for_status()
     filas = response.json()["NBA_Player_Movement"]["rows"]
 
     movimientos: dict[str, dict] = {}
+    sin_operacion = 0
     for fila in filas:
         fecha = str(fila.get("TRANSACTION_DATE") or "")[:10]
         descripcion = str(fila.get("TRANSACTION_DESCRIPTION") or "").strip()
@@ -68,13 +88,18 @@ def get_player_movement() -> list[dict]:
         if not fecha or not descripcion or not tipo:
             continue
 
+        deal = deal_id(fila.get("GroupSort"))
+        if not deal:
+            # Sin operacion no hay id estable. Hoy no pasa en ninguna fila
+            sin_operacion += 1
+            continue
+
         player_id = _id(fila.get("PLAYER_ID"))
         if player_id == "0":
             player_id = None
         team_id = _id(fila.get("TEAM_ID"))
 
-        semilla = f"{player_id}|{team_id}|{fecha}|{tipo}|{descripcion}"
-        clave = hashlib.md5(semilla.encode("utf-8")).hexdigest()
+        clave = clave_estable(deal, player_id, team_id, _id(fila.get("Additional_Sort")))
 
         movimientos[clave] = {
             "id": clave,
@@ -86,7 +111,9 @@ def get_player_movement() -> list[dict]:
             "player_slug": (str(fila.get("PLAYER_SLUG") or "").strip() or None),
             "team_slug": (str(fila.get("TEAM_SLUG") or "").strip() or None),
             "from_team_id_nombre": equipo_origen(descripcion),
-            "deal_id": deal_id(fila.get("GroupSort")),
+            "deal_id": deal,
         }
 
+    if sin_operacion:
+        print(f"   {sin_operacion} filas sin GroupSort, se ignoran")
     return list(movimientos.values())

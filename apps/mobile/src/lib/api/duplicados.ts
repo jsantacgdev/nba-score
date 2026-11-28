@@ -1,12 +1,13 @@
 /**
- * La NBA publica a veces la misma operación dos veces, con el texto
- * retocado: "waived forward Tre'Von Spillers" y "waived  Tre'Von Spillers".
- * El sincronizador identifica cada fila por un hash que incluye ese texto,
- * así que guarda las dos. Las dos comparten el identificador de operación
- * de la NBA (deal_id), que es lo que se usa aquí para quedarse con una.
+ * La NBA retoca a veces una operación ya publicada: "waived forward
+ * Tre'Von Spillers" pasa a "waived  Tre'Von Spillers". Antes el
+ * sincronizador sacaba el id de un hash con ese texto y guardaba las dos.
  *
- * Es un parche de lectura: el arreglo de fondo está en el sincronizador
- * (services/ingestion/src/clients/nba_movement.py) y en limpiar la tabla.
+ * Desde noviembre de 2026 el id es estable y sync_transactions borra las
+ * versiones viejas (services/ingestion/src/clients/nba_movement.py), así
+ * que la tabla ya no debería tener repetidas. Esto queda de red: si se
+ * cuela alguna, las dos comparten el identificador de operación de la NBA
+ * (deal_id), que es lo que se usa aquí para quedarse con una.
  */
 export function sinRepetidos<T>(filas: T[], clave: (fila: T) => string | null): T[] {
   const vistas = new Set<string>();
