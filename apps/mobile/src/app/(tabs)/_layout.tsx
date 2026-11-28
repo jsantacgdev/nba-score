@@ -53,6 +53,9 @@ export default function TabsLayout() {
         name="standings"
         options={{
           title: 'Clasificación',
+          // Entero se corta en pantallas de 360dp
+          tabBarLabel: 'Clasif.',
+          tabBarAccessibilityLabel: 'Clasificación',
           tabBarIcon: ({ color, size }) => <Ionicons name="trophy" size={size} color={color as string} />,
         }}
       />
