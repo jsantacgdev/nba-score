@@ -1064,7 +1064,7 @@ function GameLogRow({
         !jugo && styles.gameLogRowDnp,
       ]}
     >
-      <Text style={[styles.gameLogDate, styles.colGameDate]}>
+      <Text style={[styles.gameLogDate, styles.colGameDate]} numberOfLines={1}>
         {entry.gameDate ? formatDayMonth(entry.gameDate) : '--'}
       </Text>
 
@@ -1074,7 +1074,7 @@ function GameLogRow({
             {/* Casa o avión: dónde se juega */}
             <Ionicons
               name={esLocal ? 'home' : 'airplane'}
-              size={15}
+              size={14}
               color={colors.textMuted}
               style={styles.gameLogDonde}
               accessibilityLabel={esLocal ? 'En casa' : 'Fuera'}
@@ -1392,12 +1392,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: fontFamily.semibold,
   },
-  // Las columnas fijas suman 225dp más 18 de huecos: en un móvil de 360dp
-  // (328 útiles) quedan 85 para el rival, y su contenido ocupa unos 77
+  // Las columnas fijas suman 233dp más 24 de huecos: en un móvil de 360dp
+  // (336 útiles) quedan 79 para el rival, y su contenido ocupa unos 74
   gameLogHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
     paddingVertical: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
@@ -1411,7 +1411,7 @@ const styles = StyleSheet.create({
   gameLogRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
     minHeight: 48,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
@@ -1419,19 +1419,22 @@ const styles = StyleSheet.create({
   gameLogRowPressed: { backgroundColor: colors.surface },
   gameLogRowDnp: { opacity: 0.45 },
 
-  colGameDate: { width: 32 },
+  // "26/11" a 13 mide unos 38: el resto separa la fecha del avión. "Fecha"
+  // en la cabecera cabe sin partirse (con 32 se partía en "Fech/a")
+  colGameDate: { width: 42 },
   // minWidth 0 y overflow hidden: si un día no cabe, se recorta el rival
   // en lugar de pintarse encima del resultado
   colGameMatch: { flex: 1, minWidth: 0, overflow: 'hidden' },
   // "D 128-119" mide unos 71 y "34:47" unos 39; "REB" en la cabecera, 24
   colGameResult: { width: 74 },
-  colGameMin: { width: 44, textAlign: 'center' },
+  colGameMin: { width: 42, textAlign: 'center' },
   colGameStat: { width: 25, textAlign: 'center' },
 
   gameLogDate: {
-    color: colors.textMuted,
-    fontSize: fontSize.xs,
-    fontFamily: fontFamily.semibold,
+    color: colors.textSecondary,
+    fontSize: fontSize.sm,
+    fontFamily: fontFamily.medium,
+    fontVariant: ['tabular-nums'],
   },
   gameLogMatchCell: {
     flexDirection: 'row',
@@ -1462,7 +1465,7 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.semibold,
   },
   gameLogDonde: {
-    width: 16,
+    width: 14,
     textAlign: 'center',
   },
   gameLogVs: {
