@@ -43,3 +43,5 @@ example
 /android
 
 .env
+# Firebase (FCM). El repo es publico: el fichero solo vive en local
+google-services.json

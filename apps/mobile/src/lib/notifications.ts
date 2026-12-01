@@ -1,19 +1,29 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { colors } from '@/constants/theme';
-import { fetchGamesByTeams } from '@/lib/api/games';
-import { formatTime } from '@/lib/format';
-import type { Game } from '@/types/domain';
+import { supabase } from '@/lib/supabase';
+
+/**
+ * Avisos de inicio y final de los partidos de los equipos favoritos.
+ *
+ * Los manda el servidor (función notify-games) por push, porque el final
+ * de un partido no se puede programar en el móvil: no se sabe cuándo
+ * acaba. La app solo da su token y la lista de equipos que sigue.
+ */
 
 const CLAVE_ACTIVAS = 'notifications:enabled';
-const CANAL = 'partidos';
 
-export const MINUTOS_ANTES = 30;
+// Debe coincidir con CANAL en supabase/functions/notify-games
+const CANAL = 'avisos';
 
-const MAX_AVISOS = 40;
+// Canal de la versión que programaba avisos en el móvil. Se creó con
+// importancia normal y Android no deja subirla, de ahí el canal nuevo.
+const CANAL_VIEJO = 'partidos';
 
-const DIAS_VISTA = 30;
+/** En la web no hay push: allí no se ofrecen los avisos. */
+export const avisosDisponibles = Platform.OS === 'android';
 
 export async function notificacionesActivadas(): Promise<boolean> {
   try {
@@ -39,63 +49,43 @@ export async function pedirPermiso(): Promise<boolean> {
 export async function prepararCanal(): Promise<void> {
   if (Platform.OS !== 'android') return;
 
+  // HIGH para que salga como aviso flotante y no solo en la barra
   await Notifications.setNotificationChannelAsync(CANAL, {
     name: 'Partidos',
-    importance: Notifications.AndroidImportance.DEFAULT,
+    description: 'Inicio y resultado final de tus equipos favoritos',
+    importance: Notifications.AndroidImportance.HIGH,
     vibrationPattern: [0, 250, 250, 250],
     lightColor: colors.primary,
   });
 }
 
-function textoAviso(game: Game): { titulo: string; cuerpo: string } {
-  return {
-    titulo: `${game.awayTeam.name} · ${game.homeTeam.name}`,
-    cuerpo: `Empieza a las ${formatTime(game.startsAt)}`,
-  };
-}
-
-export async function reprogramarAvisos(teamIds: string[]): Promise<number> {
+/**
+ * Quita lo que dejó la versión anterior: los avisos de "30 minutos antes"
+ * que programaba en el móvil y su canal. Ahora todo llega por push, así
+ * que no debe quedar ninguno programado.
+ */
+export async function limpiarAvisosLocales(): Promise<void> {
+  if (!avisosDisponibles) return;
   await Notifications.cancelAllScheduledNotificationsAsync();
-
-  if (teamIds.length === 0) return 0;
-  if (!(await notificacionesActivadas())) return 0;
-
-  await prepararCanal();
-
-  const partidos = await fetchGamesByTeams(teamIds, 0, DIAS_VISTA);
-
-  const ahora = Date.now();
-  const proximos = partidos
-    .filter((g) => g.status === 'scheduled')
-    .map((g) => ({ game: g, cuando: g.startsAt.getTime() - MINUTOS_ANTES * 60_000 }))
-    .filter((x) => x.cuando > ahora)
-    .sort((a, b) => a.cuando - b.cuando)
-    .slice(0, MAX_AVISOS);
-
-  for (const { game, cuando } of proximos) {
-    const { titulo, cuerpo } = textoAviso(game);
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title: titulo,
-        body: cuerpo,
-        data: { gameId: game.id },
-      },
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.DATE,
-        date: new Date(cuando),
-        channelId: CANAL,
-      },
-    });
-  }
-
-  return proximos.length;
+  await Notifications.deleteNotificationChannelAsync(CANAL_VIEJO);
 }
 
-export async function avisosProgramados(): Promise<number> {
-  const puestos = await Notifications.getAllScheduledNotificationsAsync();
-  return puestos.length;
+async function tokenPush(): Promise<string> {
+  const projectId =
+    Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+  const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
+  return data;
 }
 
-export async function cancelarTodos(): Promise<void> {
-  await Notifications.cancelAllScheduledNotificationsAsync();
+/** Le dice al servidor qué equipos sigue este móvil y si quiere avisos. */
+export async function registrarEnServidor(teamIds: string[], activas: boolean): Promise<void> {
+  if (!avisosDisponibles) return;
+
+  const token = await tokenPush();
+  const { error } = await supabase.rpc('register_push_device', {
+    p_token: token,
+    p_team_ids: teamIds,
+    p_enabled: activas,
+  });
+  if (error) throw new Error(error.message);
 }

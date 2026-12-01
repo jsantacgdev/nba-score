@@ -1,27 +1,23 @@
+import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  avisosProgramados,
-  cancelarTodos,
+  avisosDisponibles,
   guardarActivadas,
+  limpiarAvisosLocales,
   notificacionesActivadas,
   pedirPermiso,
-  reprogramarAvisos,
+  prepararCanal,
+  registrarEnServidor,
 } from '@/lib/notifications';
 import { useFavoriteTeamIds } from '@/hooks/useFavorites';
 
+const CLAVE_ACTIVAS = ['notificationsEnabled'];
+
 export function useNotificationsEnabled() {
   return useQuery({
-    queryKey: ['notificationsEnabled'],
+    queryKey: CLAVE_ACTIVAS,
     queryFn: notificacionesActivadas,
     staleTime: Infinity,
-  });
-}
-
-export function useScheduledCount() {
-  return useQuery({
-    queryKey: ['scheduledNotifications'],
-    queryFn: avisosProgramados,
-    staleTime: 1000 * 30,
   });
 }
 
@@ -32,32 +28,49 @@ export function useToggleNotifications() {
   return useMutation({
     mutationFn: async (activar: boolean) => {
       if (!activar) {
+        // Aunque el servidor no conteste, en el móvil quedan apagados
         await guardarActivadas(false);
-        await cancelarTodos();
-        return { activadas: false, avisos: 0 };
+        await registrarEnServidor(favoriteIds, false).catch(() => {});
+        return { activadas: false };
       }
 
       const concedido = await pedirPermiso();
-      if (!concedido) return { activadas: false, avisos: 0, denegado: true };
+      if (!concedido) return { activadas: false, denegado: true };
 
+      await prepararCanal();
+      // Solo se marcan como activos si el servidor ya tiene el token
+      await registrarEnServidor(favoriteIds, true);
       await guardarActivadas(true);
-      const avisos = await reprogramarAvisos(favoriteIds);
-      return { activadas: true, avisos };
+      return { activadas: true };
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notificationsEnabled'] });
-      queryClient.invalidateQueries({ queryKey: ['scheduledNotifications'] });
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: CLAVE_ACTIVAS });
     },
   });
 }
 
-export function useRescheduleNotifications() {
-  const queryClient = useQueryClient();
+/**
+ * Mantiene al servidor al día: al abrir la app (el token puede cambiar)
+ * y cada vez que cambian los favoritos. Va en la raíz para que marcar
+ * una estrella en cualquier pantalla cuente.
+ */
+export function useSyncPushRegistration() {
+  const { data: activas = false } = useNotificationsEnabled();
+  const { data: favoriteIds, isSuccess } = useFavoriteTeamIds();
 
-  return useMutation({
-    mutationFn: (teamIds: string[]) => reprogramarAvisos(teamIds),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['scheduledNotifications'] });
-    },
-  });
+  const clave = [...(favoriteIds ?? [])].sort().join(',');
+
+  useEffect(() => {
+    limpiarAvisosLocales().catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!avisosDisponibles || !activas || !isSuccess) return;
+    // El canal también, por si se activaron con la versión anterior
+    prepararCanal()
+      .then(() => registrarEnServidor(favoriteIds ?? [], true))
+      .catch((error) => {
+        console.warn('No se pudo registrar el móvil para los avisos:', error);
+      });
+  }, [activas, isSuccess, clave]);
 }
