@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import {
   FlatList,
   Pressable,
@@ -18,13 +17,8 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { useFavoriteTeamIds } from '@/hooks/useFavorites';
 import { useFavoritesTimeline } from '@/hooks/useFavoritesTimeline';
-import {
-  useNotificationsEnabled,
-  useRescheduleNotifications,
-  useScheduledCount,
-  useToggleNotifications,
-} from '@/hooks/useNotifications';
-import { MINUTOS_ANTES } from '@/lib/notifications';
+import { useNotificationsEnabled, useToggleNotifications } from '@/hooks/useNotifications';
+import { avisosDisponibles } from '@/lib/notifications';
 import { colors, fontFamily, fontSize, radius, spacing, type } from '@/constants/theme';
 
 export default function FavoritesScreen() {
@@ -40,16 +34,7 @@ export default function FavoritesScreen() {
   const isLoading = loadingIds || loadingGames;
 
   const { data: avisosActivos = false } = useNotificationsEnabled();
-  const { data: avisosPuestos = 0 } = useScheduledCount();
   const alternarAvisos = useToggleNotifications();
-  const reprogramar = useRescheduleNotifications();
-
-  const clave = [...favoriteIds].sort().join(',');
-  useEffect(() => {
-    if (avisosActivos && favoriteIds.length > 0) {
-      reprogramar.mutate(favoriteIds);
-    }
-  }, [clave, avisosActivos]);
 
   // Separar partidos en próximos y pasados
   const now = new Date();
@@ -69,7 +54,7 @@ export default function FavoritesScreen() {
         <SearchButton />
       </View>
 
-      {favoriteIds.length > 0 && (
+      {avisosDisponibles && favoriteIds.length > 0 && (
         <View style={styles.avisoCard}>
           <Ionicons
             name={avisosActivos ? 'notifications' : 'notifications-off-outline'}
@@ -80,8 +65,8 @@ export default function FavoritesScreen() {
             <Text style={styles.avisoTitulo}>Avisos de partido</Text>
             <Text style={styles.avisoDetalle}>
               {avisosActivos
-                ? `${avisosPuestos} programados · ${MINUTOS_ANTES} min antes`
-                : `Te avisamos ${MINUTOS_ANTES} minutos antes de cada partido`}
+                ? 'Al empezar y al acabar cada partido'
+                : 'Te avisamos cuando empiezan y acaban los partidos de tus equipos'}
             </Text>
           </View>
           <Switch
@@ -93,6 +78,12 @@ export default function FavoritesScreen() {
             thumbColor={avisosActivos ? colors.primary : colors.textMuted}
           />
         </View>
+      )}
+
+      {alternarAvisos.isError && (
+        <Text style={styles.avisoDenegado}>
+          No se han podido activar los avisos. Comprueba la conexión e inténtalo de nuevo.
+        </Text>
       )}
 
       {alternarAvisos.data?.denegado && (

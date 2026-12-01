@@ -22,6 +22,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { queryClient } from '@/lib/queryClient';
+import { useSyncPushRegistration } from '@/hooks/useNotifications';
 import { colors, fontFamily } from '@/constants/theme';
 
 Notifications.setNotificationHandler({
@@ -39,16 +40,16 @@ export const unstable_settings = {
   anchor: '(tabs)',
 };
 
+/** Registra el móvil para los avisos; va dentro del QueryClientProvider. */
+function SincronizarAvisos() {
+  useSyncPushRegistration();
+  return null;
+}
+
 export default function RootLayout() {
-  useEffect(() => {
-    const sub = Notifications.addNotificationResponseReceivedListener((respuesta) => {
-      const gameId = respuesta.notification.request.content.data?.gameId;
-      if (typeof gameId === 'string' && gameId) {
-        router.push({ pathname: '/game/[id]', params: { id: gameId } });
-      }
-    });
-    return () => sub.remove();
-  }, []);
+  // El hook también recoge la notificación que arrancó la app desde cero,
+  // que un listener puesto después del arranque se pierde
+  const respuestaAviso = Notifications.useLastNotificationResponse();
 
   const [fontsLoaded] = useFonts({
     Inter_400Regular,
@@ -64,6 +65,18 @@ export default function RootLayout() {
     BarlowCondensed_800ExtraBold,
   });
 
+  useEffect(() => {
+    // Hasta que no hay fuentes no está montado el Stack al que navegar
+    if (!fontsLoaded || !respuestaAviso) return;
+    if (respuestaAviso.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+
+    const gameId = respuestaAviso.notification.request.content.data?.gameId;
+    Notifications.clearLastNotificationResponse();
+    if (typeof gameId === 'string' && gameId) {
+      router.push({ pathname: '/game/[id]', params: { id: gameId } });
+    }
+  }, [respuestaAviso, fontsLoaded]);
+
   if (!fontsLoaded) {
     return <View style={{ flex: 1, backgroundColor: colors.background }} />;
   }
@@ -72,6 +85,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
+          <SincronizarAvisos />
           <StatusBar style="light" />
           <Stack
             screenOptions={{

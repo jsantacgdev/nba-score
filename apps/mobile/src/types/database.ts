@@ -1334,26 +1334,26 @@ export type Database = {
           title: string
         }[]
       }
-      playoff_bracket: {
-        Args: { target_season: string }
-        Returns: {
-          campeon: boolean
-          conferencia: string
-          decidida: boolean
-          orden: number
-          ronda: number
-          team_a_abbreviation: string
-          team_a_id: string
-          team_a_logo_url: string
-          team_a_name: string
-          team_b_abbreviation: string
-          team_b_id: string
-          team_b_logo_url: string
-          team_b_name: string
-          wins_a: number
-          wins_b: number
-        }[]
-      }
+      playoff_bracket: {
+        Args: { target_season: string }
+        Returns: {
+          campeon: boolean
+          conferencia: string
+          decidida: boolean
+          orden: number
+          ronda: number
+          team_a_abbreviation: string
+          team_a_id: string
+          team_a_logo_url: string
+          team_a_name: string
+          team_b_abbreviation: string
+          team_b_id: string
+          team_b_logo_url: string
+          team_b_name: string
+          wins_a: number
+          wins_b: number
+        }[]
+      }
       player_career: {
         Args: { target_player_id: string }
         Returns: {
@@ -1474,6 +1474,10 @@ export type Database = {
           team_logo_url: string
           team_name: string
         }[]
+      }
+      register_push_device: {
+        Args: { p_enabled: boolean; p_team_ids: string[]; p_token: string }
+        Returns: undefined
       }
       search_players: {
         Args: { max_results?: number; query: string }
