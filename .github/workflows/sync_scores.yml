@@ -33,7 +33,9 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Sync results, box scores and lineups (ESPN)
+      # Al acabar cada partido guarda su box score de ESPN y, en la misma
+      # pasada, los segundos exactos del box score de la NBA
+      - name: Sync results, box scores, lineups and seconds played
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -52,14 +54,6 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python -m src.jobs.sync_starters
-
-      # ESPN solo da minutos enteros; los segundos salen de la CDN de la NBA
-      - name: Fill seconds played (NBA)
-        continue-on-error: true
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: python -m src.jobs.sync_seconds_played
 
       # Las medias de la temporada en curso se recalculan desde las lineas
       # de box score, asi que se refrescan en cuanto entra un partido nuevo.
