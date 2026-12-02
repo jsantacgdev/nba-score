@@ -418,7 +418,11 @@ def get_league_games(
 
 ESTADO_POR_CODIGO = {1: "scheduled", 2: "live", 3: "final"}
 
-URL_CALENDARIO_CDN = "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json"
+# Los mismos ficheros estan en el bucket que hay detras de la CDN. La CDN da
+# 403 a las IPs de centros de datos (GitHub Actions) y a veces a la de casa;
+# el bucket no bloquea a nadie, asi que se le pregunta primero.
+BASE_S3 = "https://nba-prod-us-east-1-mediaops-stats.s3.amazonaws.com/NBA"
+BASE_CDN = "https://cdn.nba.com/static/json"
 
 CABECERAS_CDN = {
     "Referer": "https://www.nba.com/",
@@ -460,10 +464,32 @@ def _detalle_error(e: Exception) -> str:
     return f"HTTP {respuesta.status_code} | {cuerpo}"
 
 
-def get_season_schedule_cdn() -> list[dict]:
-    respuesta = _pedir_cdn(URL_CALENDARIO_CDN, timeout=90)
+def _pedir_nba(ruta: str, timeout: int = 60) -> dict | None:
+    """
+    Un JSON de la NBA ("staticData/...", "liveData/..."): primero del bucket
+    y, si no lo da, de la CDN. None si el fichero no existe.
+
+    El bucket responde 403 tambien cuando el fichero aun no existe (no deja
+    listar), asi que cualquier cosa que no sea 200 pasa a la CDN.
+    """
+    try:
+        respuesta = _pedir_cdn(f"{BASE_S3}/{ruta}", timeout=timeout)
+        if respuesta.status_code == 200:
+            return respuesta.json()
+    except Exception:
+        pass
+
+    respuesta = _pedir_cdn(f"{BASE_CDN}/{ruta}", timeout=timeout)
+    if respuesta.status_code == 404:
+        return None
     respuesta.raise_for_status()
-    calendario = respuesta.json().get("leagueSchedule") or {}
+    return respuesta.json()
+
+
+def get_season_schedule_cdn() -> list[dict]:
+    calendario = (_pedir_nba("staticData/scheduleLeagueV2_1.json", timeout=90) or {}).get(
+        "leagueSchedule"
+    ) or {}
     season = str(calendario.get("seasonYear") or CURRENT_SEASON)
 
     partidos = []
@@ -545,15 +571,9 @@ def get_season_schedule(season: str = CURRENT_SEASON) -> list[dict]:
     return partidos
 
 
-URL_BOX_SCORE_CDN = "https://cdn.nba.com/static/json/liveData/boxscore/boxscore_{game_id}.json"
-
-
 def _partido_cdn(game_id: str) -> dict | None:
-    respuesta = _pedir_cdn(URL_BOX_SCORE_CDN.format(game_id=game_id), timeout=45)
-    if respuesta.status_code == 404:
-        return None
-    respuesta.raise_for_status()
-    return respuesta.json().get("game")
+    datos = _pedir_nba(f"liveData/boxscore/boxscore_{game_id}.json", timeout=45)
+    return (datos or {}).get("game")
 
 
 def _minutos_cdn(valor) -> float:
