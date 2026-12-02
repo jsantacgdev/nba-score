@@ -17,6 +17,9 @@ const supabase = createClient(
 );
 
 const ESPN_SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard';
+// ESPN responde 403 a todo User-Agent que empiece por "Deno", que es el que
+// pone fetch aquí por defecto. Con este responde normal.
+const CABECERAS_ESPN = { 'User-Agent': 'nba-scores/1.0', Accept: 'application/json' };
 const EXPO_PUSH = 'https://exp.host/--/api/v2/push/send';
 
 // Debe coincidir con el canal que crea la app (src/lib/notifications.ts)
@@ -243,7 +246,7 @@ function fechaCostaEste(fecha: Date): string {
 }
 
 async function pedirEspn(fecha: string): Promise<EventoEspn[]> {
-  const respuesta = await fetch(`${ESPN_SCOREBOARD}?dates=${fecha}`);
+  const respuesta = await fetch(`${ESPN_SCOREBOARD}?dates=${fecha}`, { headers: CABECERAS_ESPN });
   if (!respuesta.ok) throw new Error(`ESPN respondió ${respuesta.status} para ${fecha}`);
   const datos = await respuesta.json();
 
