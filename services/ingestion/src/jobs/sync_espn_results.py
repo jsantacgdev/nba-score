@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 from src.clients.espn import get_box_score, get_scoreboard, normalizar_nombre
 from src.clients.supabase import get_supabase_client
+from src.jobs.sync_seconds_played import completar_segundos
 
 MARGEN_CRUCE = timedelta(hours=12)
 
@@ -171,6 +172,15 @@ def sync_espn_results(
         print("\nSin partidos finalizados que detallar.")
         return
 
+    _guardar_box_scores(client, finales, equipo_por_abbr, refrescar)
+    # ESPN solo da minutos enteros: los segundos exactos salen del box score
+    # de la NBA y se guardan en la misma pasada, en cuanto acaba el partido
+    completar_segundos(client, [d["id"] for d in finales])
+
+
+def _guardar_box_scores(
+    client, finales: list[dict], equipo_por_abbr: dict[str, str], refrescar: bool
+) -> None:
     ids = [d["id"] for d in finales]
     con_log = {
         f["game_id"]

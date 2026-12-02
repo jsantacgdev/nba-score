@@ -2,13 +2,19 @@
 Segundos jugados por cada jugador en cada partido.
 
 El box score de la temporada en curso sale de ESPN, que solo da minutos
-enteros ("34"). El de la CDN de la NBA trae el tiempo exacto
-("PT31M29.00S"): de ahí salen los segundos, que se guardan en
-seconds_played sin tocar el resto de la fila.
+enteros ("34"). El de la NBA trae el tiempo exacto ("PT31M29.00S"): de ahí
+salen los segundos, que se guardan en seconds_played sin tocar el resto de
+la fila.
+
+No hay un job que los rellene por su cuenta: sync_espn_results llama a
+completar_segundos en cuanto guarda el box score de un partido terminado.
+Si la NBA aún no tiene el fichero, la siguiente pasada lo vuelve a intentar.
 
 Solo actualiza filas que ya existen. Si un jugador sale en la NBA pero no
 en nuestra tabla (ESPN no lo cruzó por el nombre), se ignora: crear la fila
 solo con los segundos dejaría un box score vacío.
+
+A mano, para recuperar partidos antiguos:
 
     python -m src.jobs.sync_seconds_played              # últimos 3 días
     python -m src.jobs.sync_seconds_played --dias 30
@@ -23,11 +29,15 @@ from src.clients.nba import CURRENT_SEASON, _detalle_error, get_seconds_played_c
 from src.clients.supabase import get_supabase_client
 
 PAGE_SIZE = 1000
-# La CDN aguanta más ritmo que stats.nba.com, que pide 1,5 s entre llamadas
 REQUEST_DELAY = 0.5
 
 
-def _pendientes(client, season: str, desde: datetime | None) -> dict[str, set[str]]:
+def _pendientes(
+    client,
+    game_ids: list[str] | None = None,
+    season: str | None = None,
+    desde: datetime | None = None,
+) -> dict[str, set[str]]:
     """Jugadores sin segundos que sí jugaron, agrupados por partido."""
     por_partido: dict[str, set[str]] = {}
     offset = 0
@@ -35,10 +45,13 @@ def _pendientes(client, season: str, desde: datetime | None) -> dict[str, set[st
         consulta = (
             client.table("player_game_log")
             .select("game_id, player_id")
-            .eq("season", season)
             .is_("seconds_played", "null")
             .gt("minutes", 0)
         )
+        if game_ids is not None:
+            consulta = consulta.in_("game_id", game_ids)
+        if season:
+            consulta = consulta.eq("season", season)
         if desde:
             consulta = consulta.gte("game_date", desde.isoformat())
         pagina = (
@@ -58,24 +71,29 @@ def _pendientes(client, season: str, desde: datetime | None) -> dict[str, set[st
     return por_partido
 
 
-def sync_seconds_played(season: str = CURRENT_SEASON, dias: int | None = 3) -> None:
-    client = get_supabase_client()
-    desde = datetime.now(timezone.utc) - timedelta(days=dias) if dias else None
+def completar_segundos(
+    client,
+    game_ids: list[str] | None = None,
+    season: str | None = None,
+    desde: datetime | None = None,
+) -> int:
+    """Pone los segundos de la NBA a las filas que no los tienen. Devuelve cuántas."""
+    if game_ids is not None and not game_ids:
+        return 0
 
-    pendientes = _pendientes(client, season, desde)
-    ambito = f"de los últimos {dias} días" if dias else f"de toda la {season}"
-    print(f"Segundos jugados {ambito}: {len(pendientes)} partidos por completar")
+    pendientes = _pendientes(client, game_ids, season, desde)
     if not pendientes:
-        return
+        return 0
+    print(f"\nSegundos jugados: {len(pendientes)} partidos por completar")
 
-    filas_total = sin_datos = fallos = 0
+    filas_total = 0
     for i, (game_id, jugadores) in enumerate(sorted(pendientes.items()), start=1):
+        if i > 1:
+            time.sleep(REQUEST_DELAY)
         try:
             segundos = get_seconds_played_cdn(game_id)
         except Exception as e:
-            fallos += 1
-            print(f"   [{i}/{len(pendientes)}] {game_id}: CDN falló ({_detalle_error(e)})")
-            time.sleep(REQUEST_DELAY)
+            print(f"   {game_id}: la NBA falló ({_detalle_error(e)}), se reintenta en la próxima pasada")
             continue
 
         filas = [
@@ -84,22 +102,18 @@ def sync_seconds_played(season: str = CURRENT_SEASON, dias: int | None = 3) -> N
             if p in segundos
         ]
         if not filas:
-            sin_datos += 1
-        else:
-            # Upsert con solo la clave y los segundos: al chocar con la fila
-            # existente actualiza esa columna y deja el resto como estaba
-            client.table("player_game_log").upsert(filas).execute()
-            filas_total += len(filas)
+            print(f"   {game_id}: la NBA aún no tiene el box score")
+            continue
 
-        if i % 25 == 0:
-            print(f"   [{i}/{len(pendientes)}] {filas_total} jugadores con segundos")
-        time.sleep(REQUEST_DELAY)
+        # Upsert con solo la clave y los segundos: al chocar con la fila
+        # existente actualiza esa columna y deja el resto como estaba
+        client.table("player_game_log").upsert(filas).execute()
+        filas_total += len(filas)
+        if len(pendientes) <= 25 or i % 25 == 0:
+            print(f"   {game_id}: {len(filas)} jugadores con segundos")
 
-    print(f"\nCompletado: {filas_total} jugadores con segundos")
-    if sin_datos:
-        print(f"   Partidos sin datos en la CDN: {sin_datos}")
-    if fallos:
-        print(f"   Partidos con error: {fallos}")
+    print(f"   {filas_total} jugadores con segundos guardados")
+    return filas_total
 
 
 if __name__ == "__main__":
@@ -110,4 +124,6 @@ if __name__ == "__main__":
         dias = None
     if "--dias" in sys.argv:
         dias = int(sys.argv[sys.argv.index("--dias") + 1])
-    sync_seconds_played(season=temporada, dias=dias)
+
+    desde = datetime.now(timezone.utc) - timedelta(days=dias) if dias else None
+    completar_segundos(get_supabase_client(), season=temporada, desde=desde)
