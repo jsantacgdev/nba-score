@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import { sinRepetidos } from './duplicados';
 import type { FeedEntry, FeedKind } from '@/types/domain';
+import type { Database } from '@/types/database';
 
 /**
  * El hilo de novedades: titulares de ESPN Deportes, lesiones vigentes y
@@ -25,7 +26,55 @@ export async function fetchNovedades(limit = 60, kind?: FeedKind): Promise<FeedE
       : null,
   );
 
-  return filas.map((row) => ({
+  return juntarTraspasos(filas.map(aEntrada));
+}
+
+type FilaNovedad = Database['public']['Functions']['novedades']['Returns'][number];
+
+/**
+ * Un traspaso llega como una fila por pieza: Porter Jr. a los Pelicans,
+ * Mann a los Pelicans, Murphy III a los Nets... En el hilo se quiere una
+ * sola entrada con los equipos que intervienen; las piezas están al
+ * tocarla, en la pantalla de la operación. La entrada ocupa el sitio de la
+ * primera pieza, que es el de la operación: todas llevan la misma fecha.
+ */
+function juntarTraspasos(entradas: FeedEntry[]): FeedEntry[] {
+  const porOperacion = new Map<string, FeedEntry>();
+  const resultado: FeedEntry[] = [];
+
+  for (const e of entradas) {
+    if (e.kind !== 'movement' || e.subtitle !== 'Trade' || !e.dealId) {
+      resultado.push(e);
+      continue;
+    }
+
+    let traspaso = porOperacion.get(e.dealId);
+    if (!traspaso) {
+      traspaso = {
+        kind: 'movement',
+        id: `deal:${e.dealId}`,
+        happenedAt: e.happenedAt,
+        title: 'Traspaso',
+        subtitle: 'Trade',
+        dealId: e.dealId,
+        teams: [],
+      };
+      porOperacion.set(e.dealId, traspaso);
+      resultado.push(traspaso);
+    }
+
+    for (const equipo of [e.otherTeam, e.team]) {
+      if (equipo && !traspaso.teams!.some((t) => t.id === equipo.id)) {
+        traspaso.teams!.push(equipo);
+      }
+    }
+  }
+
+  return resultado;
+}
+
+function aEntrada(row: FilaNovedad): FeedEntry {
+  return {
     kind: row.kind as FeedKind,
     id: row.id,
     happenedAt: new Date(row.happened_at),
@@ -54,5 +103,5 @@ export async function fetchNovedades(limit = 60, kind?: FeedKind): Promise<FeedE
     dealId: row.deal_id ?? undefined,
     injuryType: row.injury_type ?? undefined,
     injurySide: row.injury_side ?? undefined,
-  }));
+  };
 }

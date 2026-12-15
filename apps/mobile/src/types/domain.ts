@@ -628,6 +628,12 @@ export type FeedEntry = {
   team?: TeamRef;
   /** Solo movimientos: el equipo de origen. */
   otherTeam?: TeamRef;
+  /**
+   * Solo traspasos: todos los equipos que intervienen. Un traspaso llega
+   * como una fila por pieza y se junta en una sola; el detalle de quién va
+   * a dónde está en la pantalla de la operación.
+   */
+  teams?: TeamRef[];
   dealId?: string;
   /** Solo lesiones: zona y lado, para escribirlas en castellano. */
   injuryType?: string;

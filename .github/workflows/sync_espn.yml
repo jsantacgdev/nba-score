@@ -1,7 +1,8 @@
 name: Sync ESPN Feeds
 
-# Las dos fuentes que alimentan la pestaña de Novedades y que cambian
-# durante el día: los titulares de ESPN Deportes y el parte de lesiones.
+# Las fuentes de ESPN que cambian durante el día: los titulares de ESPN
+# Deportes y el parte de lesiones, que alimentan Novedades, y las
+# plantillas, que dicen en qué equipo está cada jugador tras un traspaso.
 #
 # Van aparte de la sincronización diaria porque su ritmo es otro. Un
 # titular que llega por la mañana no puede esperar a las 10:00 del día
@@ -11,8 +12,8 @@ name: Sync ESPN Feeds
 # Cada dos horas: el parte de lesiones se consolida en la hora previa a
 # cada partido, y algunos empiezan a las 19:30 o las 21:00, así que una
 # ventana fija no sirve. El feed de titulares devuelve los 50 más
-# recientes y no publican tantos, así que tampoco se escapa ninguno. Son
-# dos peticiones HTTP por ejecución.
+# recientes y no publican tantos, así que tampoco se escapa ninguno. Las
+# plantillas son 31 peticiones más: una por equipo y la lista de equipos.
 on:
   schedule:
     - cron: "0 */2 * * *"
@@ -46,7 +47,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      # Ninguna depende de la otra: si ESPN falla una, la otra sigue
+      # Ninguna depende de las otras: si ESPN falla una, las demás siguen
       - name: Sync news (ESPN Deportes)
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -59,4 +60,13 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python -m src.jobs.sync_injuries
+        continue-on-error: true
+
+      # Antes iba en la semanal contra stats.nba.com, que no responde a
+      # GitHub Actions: salía en verde sin haber actualizado a nadie
+      - name: Sync rosters (ESPN)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python -m src.jobs.sync_players
         continue-on-error: true

@@ -75,7 +75,7 @@ export default function TeamDetailScreen() {
     error: rosterError,
     refetch: refetchRoster,
     isRefetching: refetchingRoster,
-  } = useTeamSeasonRoster(teamId, activeSeason);
+  } = useTeamSeasonRoster(teamId, activeSeason, esTemporadaVigente);
   const {
     data: games,
     isLoading: gamesLoading,

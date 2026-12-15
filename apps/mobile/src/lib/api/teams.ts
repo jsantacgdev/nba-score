@@ -113,6 +113,59 @@ export async function fetchTeamSeasonRoster(
   }));
 }
 
+/**
+ * La plantilla de la temporada en curso: quien está ahora en el equipo, con
+ * sus números con él si ya ha jugado.
+ *
+ * team_season_roster da todos los que han jugado para el equipo esa
+ * temporada, que en una cerrada es justo lo que se quiere. En la vigente
+ * seguiría enseñando a los traspasados (Porter Jr. en los Nets tras irse a
+ * los Pelicans) y no a quien acaba de llegar y aún no ha debutado. Quién
+ * está lo dice players.team_id, que se sincroniza con las plantillas de
+ * ESPN cada dos horas.
+ */
+export async function fetchCurrentTeamRoster(
+  teamId: string,
+  season: string,
+): Promise<TeamSeasonPlayer[]> {
+  const [temporada, actuales] = await Promise.all([
+    fetchTeamSeasonRoster(teamId, season),
+    supabase
+      .from('players')
+      .select('id, first_name, last_name, photo_url, jersey_number, position')
+      .eq('team_id', teamId)
+      .eq('is_active', true),
+  ]);
+
+  if (actuales.error) throw actuales.error;
+  const conEsteEquipo = new Map(temporada.map((r) => [r.playerId, r]));
+
+  return (actuales.data ?? [])
+    .map((p): TeamSeasonPlayer => {
+      const aqui = conEsteEquipo.get(p.id);
+      return {
+        gamesPlayed: null,
+        minutes: null,
+        points: null,
+        rebounds: null,
+        assists: null,
+        steals: null,
+        blocks: null,
+        wonChampionship: false,
+        ...aqui,
+        playerId: p.id,
+        firstName: p.first_name,
+        lastName: p.last_name,
+        photoUrl: p.photo_url ?? aqui?.photoUrl,
+        // El dorsal de ahora: un recién llegado suele cambiarlo, y su fila
+        // con el equipo nuevo la crea el box score, que no lo trae
+        jerseyNumber: p.jersey_number ?? aqui?.jerseyNumber,
+        position: p.position ?? aqui?.position,
+      };
+    })
+    .sort((a, b) => (b.points ?? 0) - (a.points ?? 0) || a.lastName.localeCompare(b.lastName));
+}
+
 export async function fetchTeamSeasons(teamId: string): Promise<TeamSeason[]> {
   const { data, error } = await supabase.rpc('team_seasons', {
     target_team_id: teamId,

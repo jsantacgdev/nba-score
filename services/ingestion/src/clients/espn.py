@@ -369,3 +369,54 @@ def get_box_score(espn_event_id: str) -> list[dict]:
             )
 
     return jugadores
+
+
+# ============================================
+# Plantillas actuales
+# ============================================
+
+URL_EQUIPOS = f"{BASE_PARTIDOS}/teams"
+
+
+def get_rosters() -> dict[str, list[dict]]:
+    """
+    Plantilla actual de cada equipo, por abreviatura de la NBA.
+
+    ESPN la cambia en cuanto se oficializa un traspaso o un corte, y trae
+    también a los de contrato dual. Un equipo que falla se queda fuera del
+    resultado, y quien lo use debe tratar la respuesta como incompleta.
+    """
+    respuesta = httpx.get(URL_EQUIPOS, timeout=60)
+    respuesta.raise_for_status()
+    ligas = respuesta.json().get("sports", [{}])[0].get("leagues", [{}])
+    equipos = [e.get("team") or {} for e in ligas[0].get("teams") or []]
+
+    plantillas: dict[str, list[dict]] = {}
+    for equipo in equipos:
+        abbr = abreviatura(equipo.get("abbreviation"))
+        try:
+            datos = httpx.get(f"{URL_EQUIPOS}/{equipo.get('id')}/roster", timeout=60)
+            datos.raise_for_status()
+        except Exception as e:
+            print(f"   {abbr}: ESPN fallo ({type(e).__name__}: {e})")
+            continue
+
+        jugadores = []
+        for atleta in datos.json().get("athletes") or []:
+            nombre = str(atleta.get("displayName") or "").strip()
+            if not nombre:
+                continue
+            jugadores.append(
+                {
+                    "nombre": nombre,
+                    "nombre_normalizado": normalizar_nombre(nombre),
+                    "espn_athlete_id": str(atleta.get("id") or "").strip() or None,
+                    "jersey": str(atleta.get("jersey") or "").strip() or None,
+                    # ESPN solo da G, F o C; la NBA afina con "G-F" y parecidos
+                    "position": str((atleta.get("position") or {}).get("abbreviation") or "").strip()
+                    or None,
+                }
+            )
+        plantillas[abbr] = jugadores
+
+    return plantillas

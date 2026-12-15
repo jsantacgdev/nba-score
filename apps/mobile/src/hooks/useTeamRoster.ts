@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchPlayersByTeam } from '@/lib/api/players';
 import { fetchTeamInjuries } from '@/lib/api/movements';
 import {
+  fetchCurrentTeamRoster,
   fetchTeamById,
   fetchTeamPalmares,
   fetchTeamSeasonRoster,
@@ -33,10 +34,15 @@ export function useTeamSeasonStats(teamId: string) {
   });
 }
 
-export function useTeamSeasonRoster(teamId: string, season?: string) {
+/**
+ * En la temporada vigente, la plantilla de ahora; en las cerradas, todos
+ * los que jugaron para el equipo.
+ */
+export function useTeamSeasonRoster(teamId: string, season?: string, vigente = false) {
   return useQuery({
-    queryKey: ['teamSeasonRoster', teamId, season],
-    queryFn: () => fetchTeamSeasonRoster(teamId, season!),
+    queryKey: ['teamSeasonRoster', teamId, season, vigente],
+    queryFn: () =>
+      vigente ? fetchCurrentTeamRoster(teamId, season!) : fetchTeamSeasonRoster(teamId, season!),
     enabled: !!teamId && !!season,
     staleTime: 1000 * 60 * 60,
   });

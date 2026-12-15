@@ -137,6 +137,7 @@ export default function NewsScreen() {
 function FilaNovedad({ entry }: { entry: FeedEntry }) {
   if (entry.kind === 'news') return <NoticiaRow entry={entry} />;
   if (entry.kind === 'injury') return <LesionRow entry={entry} />;
+  if (entry.teams && entry.dealId) return <TraspasoRow entry={entry} />;
   return <MovimientoRow entry={entry} />;
 }
 
@@ -287,6 +288,59 @@ function MovimientoRow({ entry }: { entry: FeedEntry }) {
 
         <View style={styles.lateral}>
           {entry.subtitle ? <Text style={styles.tipo}>{tipoMovimiento(entry.subtitle)}</Text> : null}
+          <Text style={styles.fecha}>{formatRelative(entry.happenedAt)}</Text>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+// ============================================
+// Traspaso
+// ============================================
+
+/**
+ * Una operación entera en una fila: los equipos que intervienen, con
+ * flechas en los dos sentidos porque todos dan y todos reciben. Quién va a
+ * dónde se ve al tocarla.
+ */
+function TraspasoRow({ entry }: { entry: FeedEntry }) {
+  const equipos = entry.teams ?? [];
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Traspaso entre ${equipos.map((t) => t.abbreviation).join(' y ')}`}
+      onPress={() => {
+        if (entry.dealId) {
+          router.push({ pathname: '/deal/[id]', params: { id: entry.dealId } });
+        }
+      }}
+      style={({ pressed }) => [styles.fila, pressed && styles.filaPressed]}
+    >
+      <View style={styles.filaPrincipal}>
+        <View style={styles.iconoDraft}>
+          <Ionicons name="swap-horizontal" size={20} color={colors.primary} />
+        </View>
+
+        <View style={styles.centro}>
+          <Text style={styles.nombre} numberOfLines={1}>
+            {entry.title}
+          </Text>
+          <View style={styles.equipos}>
+            {equipos.map((equipo, i) => (
+              <View key={equipo.id} style={styles.equipos}>
+                {i > 0 && (
+                  <Ionicons name="swap-horizontal" size={14} color={colors.textMuted} />
+                )}
+                <TeamLogo logoUrl={equipo.logoUrl} abbreviation={equipo.abbreviation} size={18} />
+                <Text style={styles.subTexto}>{equipo.abbreviation}</Text>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        <View style={styles.lateral}>
           <Text style={styles.fecha}>{formatRelative(entry.happenedAt)}</Text>
         </View>
       </View>
