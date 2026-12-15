@@ -354,6 +354,24 @@ export type LeaderEntry = {
   blocks: number;
 };
 
+/** Lo que paga un rookie para ser Rookie del Año, según una casa de apuestas. */
+export type RookieOdds = {
+  espnId: string;
+  name: string;
+  photoUrl?: string;
+  /** Cuota americana tal cual la publica la casa: "+120", "-150". */
+  odds: string;
+  /** Probabilidad que dan las cuotas, ya sin el margen de la casa (0 a 1). */
+  probability: number;
+};
+
+export type RookieRaceOdds = {
+  /** Casa de apuestas de la que salen las cuotas: "DraftKings". */
+  provider: string;
+  /** De más a menos favorito. */
+  entries: RookieOdds[];
+};
+
 export type TeamRef = {
   id: string;
   abbreviation: string;

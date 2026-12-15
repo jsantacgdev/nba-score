@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import type { LeaderEntry, LeaderStat } from '@/types/domain';
 
 export async function fetchLatestStatsSeason(): Promise<string | null> {
   const { data, error } = await supabase
@@ -11,17 +12,23 @@ export async function fetchLatestStatsSeason(): Promise<string | null> {
   if (error) throw error;
   return data?.season ?? null;
 }
-import type { LeaderEntry, LeaderStat } from '@/types/domain';
 
-export async function fetchSeasonLeaders(
-  season: string,
-  stat: LeaderStat,
-  limit = 100,
-): Promise<LeaderEntry[]> {
+/**
+ * Para entrar en la clasificación hay que haber jugado al menos este
+ * porcentaje de los partidos del que más ha jugado esa temporada. Así una
+ * media de 4 partidos no se cuela por delante de una de 24.
+ */
+const MINIMO_PARTIDOS = 0.75;
+
+/** Basta para traer a todos los jugadores de una temporada (rondan 500). */
+const TODA_LA_TEMPORADA = 1000;
+
+/** Todos los jugadores con registro esa temporada, ordenados por el campo. */
+export async function fetchSeasonPlayers(season: string, stat: LeaderStat): Promise<LeaderEntry[]> {
   const { data, error } = await supabase.rpc('season_leaders', {
     target_season: season,
     target_stat: stat,
-    target_limit: limit,
+    target_limit: TODA_LA_TEMPORADA,
   });
 
   if (error) throw error;
@@ -34,7 +41,7 @@ export async function fetchSeasonLeaders(
     teamId: row.team_id ?? undefined,
     teamAbbreviation: row.team_abbreviation ?? undefined,
     teamLogoUrl: row.team_logo_url ?? undefined,
-    gamesPlayed: row.games_played,
+    gamesPlayed: row.games_played ?? 0,
     minutes: Number(row.minutes ?? 0),
     points: Number(row.points ?? 0),
     rebounds: Number(row.rebounds ?? 0),
@@ -42,4 +49,22 @@ export async function fetchSeasonLeaders(
     steals: Number(row.steals ?? 0),
     blocks: Number(row.blocks ?? 0),
   }));
+}
+
+export async function fetchSeasonLeaders(
+  season: string,
+  stat: LeaderStat,
+  limit = 100,
+): Promise<LeaderEntry[]> {
+  // Se piden todos y se corta aquí: el que más partidos tiene no tiene por
+  // qué estar entre los primeros de la estadística elegida
+  const jugadores = await fetchSeasonPlayers(season, stat);
+
+  const maxPartidos = jugadores.reduce((max, j) => Math.max(max, j.gamesPlayed), 0);
+  const minimo = maxPartidos * MINIMO_PARTIDOS;
+
+  return jugadores
+    .filter((j) => j.gamesPlayed >= minimo)
+    .slice(0, limit)
+    .map((j, i) => ({ ...j, rank: i + 1 }));
 }

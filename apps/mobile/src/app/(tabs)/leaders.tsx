@@ -19,20 +19,25 @@ import { ErrorState } from '@/components/ui/ErrorState';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useStandingsSeasons } from '@/hooks/useStandings';
 import { useLatestStatsSeason, useSeasonLeaders } from '@/hooks/useLeaders';
+import { RookiesView } from '@/components/leaders/RookiesView';
 import { colors, fontFamily, radius, spacing, type } from '@/constants/theme';
 import type { LeaderEntry, LeaderStat } from '@/types/domain';
 
-const CAMPOS: { stat: LeaderStat; label: string }[] = [
+/** Cada estadística ordena la clasificación; "rookies" cambia de vista. */
+type Campo = LeaderStat | 'rookies';
+
+const CAMPOS: { stat: Campo; label: string }[] = [
   { stat: 'points', label: 'Puntos' },
   { stat: 'rebounds', label: 'Rebotes' },
   { stat: 'assists', label: 'Asistencias' },
   { stat: 'steals', label: 'Robos' },
   { stat: 'blocks', label: 'Tapones' },
   { stat: 'minutes', label: 'Minutos' },
+  { stat: 'rookies', label: 'Rookies' },
 ];
 
 export default function LeadersScreen() {
-  const [stat, setStat] = useState<LeaderStat>('points');
+  const [campo, setCampo] = useState<Campo>('points');
   const [pickedSeason, setPickedSeason] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -40,7 +45,15 @@ export default function LeadersScreen() {
   const { data: ultimaConDatos } = useLatestStatsSeason();
   const season = pickedSeason ?? ultimaConDatos ?? seasons?.[0]?.season;
 
-  const { data: leaders, isLoading, isRefetching, refetch, error } = useSeasonLeaders(season, stat);
+  const verRookies = campo === 'rookies';
+  const stat: LeaderStat = verRookies ? 'points' : campo;
+  const {
+    data: leaders,
+    isLoading,
+    isRefetching,
+    refetch,
+    error,
+  } = useSeasonLeaders(season, stat, !verRookies);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -65,58 +78,64 @@ export default function LeadersScreen() {
         {CAMPOS.map((c) => (
           <Pressable
             key={c.stat}
-            onPress={() => setStat(c.stat)}
+            onPress={() => setCampo(c.stat)}
             accessibilityRole="button"
-            accessibilityState={{ selected: stat === c.stat }}
+            accessibilityState={{ selected: campo === c.stat }}
             style={({ pressed }) => [
               styles.chip,
-              pressed && stat !== c.stat && styles.chipPressed,
-              stat === c.stat && styles.chipActive,
+              pressed && campo !== c.stat && styles.chipPressed,
+              campo === c.stat && styles.chipActive,
             ]}
           >
-            <Text style={[styles.chipText, stat === c.stat && styles.chipTextActive]}>
+            <Text style={[styles.chipText, campo === c.stat && styles.chipTextActive]}>
               {c.label}
             </Text>
           </Pressable>
         ))}
       </ScrollView>
 
-      {isLoading && <LoadingState message="Cargando líderes..." compact />}
+      {verRookies ? (
+        <RookiesView season={season} esActual={!!season && season === ultimaConDatos} />
+      ) : (
+        <>
+          {isLoading && <LoadingState message="Cargando líderes..." compact />}
 
-      {error && (
-        <ErrorState
-          title="No se pueden cargar los líderes"
-          message="Comprueba tu conexión o inténtalo de nuevo en unos segundos."
-          onRetry={refetch}
-          compact
-        />
-      )}
+          {error && (
+            <ErrorState
+              title="No se pueden cargar los líderes"
+              message="Comprueba tu conexión o inténtalo de nuevo en unos segundos."
+              onRetry={refetch}
+              compact
+            />
+          )}
 
-      {!isLoading && !error && (leaders ?? []).length === 0 && (
-        <EmptyState
-          icon="stats-chart-outline"
-          title="Sin datos"
-          message="No hay medias registradas para esta temporada."
-          compact
-        />
-      )}
+          {!isLoading && !error && (leaders ?? []).length === 0 && (
+            <EmptyState
+              icon="stats-chart-outline"
+              title="Sin datos"
+              message="No hay medias registradas para esta temporada."
+              compact
+            />
+          )}
 
-      <FlatList
-        data={leaders ?? []}
-        keyExtractor={(l) => `${l.playerId}-${l.rank}`}
-        contentContainerStyle={styles.list}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefetching}
-            onRefresh={() => void refetch()}
-            tintColor={colors.primary}
-            colors={[colors.primary]}
+          <FlatList
+            data={leaders ?? []}
+            keyExtractor={(l) => `${l.playerId}-${l.rank}`}
+            contentContainerStyle={styles.list}
+            refreshControl={
+              <RefreshControl
+                refreshing={isRefetching}
+                onRefresh={() => void refetch()}
+                tintColor={colors.primary}
+                colors={[colors.primary]}
+              />
+            }
+            renderItem={({ item, index }) => (
+              <LeaderRow entry={item} destacado={stat} primero={index === 0} />
+            )}
           />
-        }
-        renderItem={({ item, index }) => (
-          <LeaderRow entry={item} destacado={stat} primero={index === 0} />
-        )}
-      />
+        </>
+      )}
 
       <SeasonPicker
         visible={pickerOpen}

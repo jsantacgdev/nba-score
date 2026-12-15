@@ -2,11 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchLatestStatsSeason, fetchSeasonLeaders } from '@/lib/api/leaders';
 import type { LeaderStat } from '@/types/domain';
 
-export function useSeasonLeaders(season: string | undefined, stat: LeaderStat) {
+export function useSeasonLeaders(season: string | undefined, stat: LeaderStat, activo = true) {
   return useQuery({
     queryKey: ['seasonLeaders', season, stat],
     queryFn: () => fetchSeasonLeaders(season!, stat),
-    enabled: !!season,
+    enabled: !!season && activo,
     staleTime: 1000 * 60 * 60,
   });
 }
