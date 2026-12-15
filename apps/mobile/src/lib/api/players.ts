@@ -212,7 +212,7 @@ export async function fetchPlayerCareer(playerId: string): Promise<PlayerCareerE
 
   if (error) throw error;
 
-  return (data ?? []).map((row) => ({
+  const carrera = (data ?? []).map((row) => ({
     season: row.season ?? '',
     teamId: row.team_id ?? '',
     teamName: row.team_name ?? '',
@@ -232,6 +232,88 @@ export async function fetchPlayerCareer(playerId: string): Promise<PlayerCareerE
     teamCount: row.team_count ?? 1,
     wonChampionship: row.won_championship ?? false,
   }));
+
+  return conEquipoRecienteArriba(playerId, carrera);
+}
+
+/**
+ * En una temporada con traspaso, el último equipo va arriba, como el resto
+ * de la tabla, que va de lo más reciente a lo más antiguo.
+ *
+ * player_career ordena los equipos de una temporada por partidos jugados:
+ * Murphy III salía con NOP (16) encima de BKN (1) justo después de llegar
+ * a Brooklyn. Aquí manda la fecha del último partido con cada equipo.
+ *
+ * El registro de partidos no dice con qué equipo jugó (en las temporadas
+ * pasadas "matchup" e "is_home" vienen vacíos), pero el partido sí dice
+ * quién era local y quién visitante: de los dos, el suyo es el que está
+ * entre sus equipos de esa temporada. Un partido entre dos de sus equipos
+ * no dice nada y se salta.
+ *
+ * Una temporada solo se reordena si todos sus equipos tienen fecha; si no,
+ * se queda el orden por partidos.
+ */
+async function conEquipoRecienteArriba(
+  playerId: string,
+  carrera: PlayerCareerEntry[],
+): Promise<PlayerCareerEntry[]> {
+  const equiposPorTemporada = new Map<string, Set<string>>();
+  for (const c of carrera) {
+    if (!equiposPorTemporada.has(c.season)) equiposPorTemporada.set(c.season, new Set());
+    equiposPorTemporada.get(c.season)!.add(c.teamId);
+  }
+  const conTraspaso = [...equiposPorTemporada].filter(([, e]) => e.size > 1).map(([t]) => t);
+  if (conTraspaso.length === 0) return carrera;
+
+  try {
+    const { data: partidos, error } = await supabase
+      .from('player_game_log')
+      .select('game_id, season, game_date')
+      .eq('player_id', playerId)
+      .in('season', conTraspaso);
+    if (error) throw error;
+    if (!partidos?.length) return carrera;
+
+    const { data: juegos, error: errorJuegos } = await supabase
+      .from('games')
+      .select('id, starts_at, home_team_id, away_team_id')
+      .in(
+        'id',
+        partidos.map((p) => p.game_id),
+      );
+    if (errorJuegos) throw errorJuegos;
+    const juegoPorId = new Map((juegos ?? []).map((j) => [j.id, j]));
+
+    const ultimo = new Map<string, number>();
+    for (const p of partidos) {
+      const juego = juegoPorId.get(p.game_id);
+      const suyos = p.season ? equiposPorTemporada.get(p.season) : undefined;
+      if (!juego || !suyos) continue;
+      const candidatos = [juego.home_team_id, juego.away_team_id].filter(
+        (t): t is string => !!t && suyos.has(t),
+      );
+      const fecha = Date.parse(p.game_date ?? juego.starts_at ?? '');
+      if (candidatos.length !== 1 || Number.isNaN(fecha)) continue;
+      const clave = `${p.season}|${candidatos[0]}`;
+      ultimo.set(clave, Math.max(ultimo.get(clave) ?? 0, fecha));
+    }
+
+    const fecha = (c: PlayerCareerEntry) => ultimo.get(`${c.season}|${c.teamId}`);
+    const reordenables = new Set(
+      conTraspaso.filter((t) => carrera.every((c) => c.season !== t || fecha(c) !== undefined)),
+    );
+    const indice = new Map(carrera.map((c, i) => [c, i]));
+
+    return [...carrera].sort(
+      (a, b) =>
+        b.season.localeCompare(a.season) ||
+        (reordenables.has(a.season) ? fecha(b)! - fecha(a)! : 0) ||
+        indice.get(a)! - indice.get(b)!,
+    );
+  } catch {
+    // Es solo el orden: si falla, mejor la carrera por partidos que sin carrera
+    return carrera;
+  }
 }
 
 export async function fetchPlayerCareerTotals(
