@@ -48,6 +48,7 @@ def cruzar(
     plantillas: dict[str, list[dict]],
     jugadores: list[dict],
     equipo_por_abbr: dict[str, str],
+    estricto: bool = False,
 ) -> tuple[dict[str, dict], list[str]]:
     """
     Empareja a cada jugador de ESPN con el nuestro. ESPN no usa los ids de
@@ -57,6 +58,11 @@ def cruzar(
     2. Sin sufijo: ESPN escribe "Bobby Portis" y la NBA "Bobby Portis Jr.".
     3. Apellido dentro del equipo, entre los que aún no han casado, para
        nombres de pila escritos de otra forma ("Nic" y "Nicolas").
+
+    Con estricto, el 2 exige además que sea de ese equipo y el 3 no se usa.
+    Es para los box scores, que apuntan estadísticas: allí no salen los que
+    no jugaron, así que un debutante sin ficha podría casar con su padre
+    retirado o con un compañero del mismo apellido.
 
     Devuelve lo de ESPN por id nuestro y los que no casan con nadie, que
     son jugadores que aún no tenemos.
@@ -77,8 +83,11 @@ def cruzar(
         team_id = equipo_por_abbr.get(abbr)
         for atleta in atletas:
             nombre = atleta["nombre_normalizado"]
+            sin_sufijos = por_base.get(sin_sufijo(nombre), [])
+            if estricto:
+                sin_sufijos = [p for p in sin_sufijos if p["team_id"] == team_id]
             elegido = _unico(por_nombre.get(nombre, []), team_id) or _unico(
-                por_base.get(sin_sufijo(nombre), []), team_id
+                sin_sufijos, team_id
             )
             if elegido and elegido["id"] not in cruzados:
                 cruzados[elegido["id"]] = {**atleta, "team_id": team_id}
@@ -91,7 +100,8 @@ def cruzar(
         candidatos = [
             p
             for p in jugadores
-            if p["team_id"] == team_id
+            if not estricto
+            and p["team_id"] == team_id
             and p["id"] not in cruzados
             and _apellido(clave[p["id"]]) == apellido
         ]

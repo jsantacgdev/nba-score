@@ -1,10 +1,13 @@
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 
-from src.clients.espn import get_box_score, get_scoreboard, normalizar_nombre
+from src.clients.espn import get_box_score, get_scoreboard
 from src.clients.supabase import get_supabase_client
+from src.jobs.sync_players import cruzar
 from src.jobs.sync_seconds_played import completar_segundos
 
 MARGEN_CRUCE = timedelta(hours=12)
+TITULARES_POR_PARTIDO = 10
 
 CAMPOS_LOG = (
     "minutes",
@@ -190,14 +193,14 @@ def _guardar_box_scores(
         .execute()
         .data
     }
-    con_titulares = {
+    titulares = Counter(
         f["game_id"]
         for f in client.table("game_starters")
         .select("game_id")
         .in_("game_id", ids)
         .execute()
         .data
-    }
+    )
 
     if refrescar:
         pendientes = finales
@@ -205,7 +208,7 @@ def _guardar_box_scores(
         pendientes = [
             d
             for d in finales
-            if d["id"] not in con_log or d["id"] not in con_titulares
+            if d["id"] not in con_log or d["id"] not in titulares
         ]
     if not pendientes:
         print(f"\n{len(finales)} partidos finalizados, todos con detalle.")
@@ -217,11 +220,6 @@ def _guardar_box_scores(
         print(f"\n{len(pendientes)} partidos finalizados sin detalle")
 
     jugadores = _paginado(client, "players", "id, first_name, last_name, team_id", "id")
-    por_nombre: dict[str, list[dict]] = {}
-    for p in jugadores:
-        clave = normalizar_nombre(f"{p['first_name']} {p['last_name']}")
-        por_nombre.setdefault(clave, []).append(p)
-
     total_log = 0
     total_titulares = 0
     sin_cruzar: list[str] = []
@@ -241,20 +239,16 @@ def _guardar_box_scores(
         filas_log: list[dict] = []
         filas_titulares: list[dict] = []
 
+        por_equipo: dict[str, list[dict]] = {}
         for j in plantilla:
-            team_id = equipo_por_abbr.get(j["team_abbr"])
-            candidatos = por_nombre.get(j["nombre_normalizado"]) or []
+            por_equipo.setdefault(j["team_abbr"], []).append(j)
+        cruzados, perdidos = cruzar(
+            por_equipo, jugadores, equipo_por_abbr, estricto=True
+        )
+        sin_cruzar.extend(perdidos)
 
-            if len(candidatos) == 1:
-                elegido = candidatos[0]
-            else:
-                mismos = [c for c in candidatos if c["team_id"] == team_id]
-                elegido = mismos[0] if len(mismos) == 1 else None
-
-            if not elegido:
-                sin_cruzar.append(f"{j['nombre']} ({j['team_abbr']})")
-                continue
-
+        for player_id, j in cruzados.items():
+            team_id = j["team_id"]
             en_casa = j["team_abbr"] == evento["home_abbr"]
             rival = evento["away_abbr"] if en_casa else evento["home_abbr"]
             propios = evento["score_home"] if en_casa else evento["score_away"]
@@ -262,7 +256,7 @@ def _guardar_box_scores(
 
             filas_log.append(
                 {
-                    "player_id": elegido["id"],
+                    "player_id": player_id,
                     "game_id": d["id"],
                     "season": d["season"],
                     "game_date": d["starts_at"],
@@ -282,7 +276,7 @@ def _guardar_box_scores(
                     {
                         "game_id": d["id"],
                         "team_id": team_id,
-                        "player_id": elegido["id"],
+                        "player_id": player_id,
                         "spot": j["spot"],
                         "position": j["position"],
                     }
@@ -292,7 +286,8 @@ def _guardar_box_scores(
             client.table("player_game_log").upsert(filas_log).execute()
             total_log += len(filas_log)
 
-        if filas_titulares and d["id"] not in con_titulares:
+        # Un quinteto puede estar a medias si aquel día faltaba cruzar a alguien
+        if filas_titulares and titulares[d["id"]] < TITULARES_POR_PARTIDO:
             client.table("game_starters").upsert(filas_titulares).execute()
             total_titulares += len(filas_titulares)
 
@@ -304,7 +299,7 @@ def _guardar_box_scores(
     print(f"\n{total_log} lineas de box score y {total_titulares} titulares guardados")
     if sin_cruzar:
         unicos = sorted(set(sin_cruzar))
-        print(f"   {len(unicos)} jugadores sin cruzar: {', '.join(unicos[:10])}")
+        print(f"   ⚠️ {len(unicos)} jugadores sin cruzar: {', '.join(unicos)}")
 
 
 if __name__ == "__main__":
