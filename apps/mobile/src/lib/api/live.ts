@@ -604,8 +604,14 @@ function jugadoresPorCuarto(datos: any): Record<number, JugadorEnVivoEspn[]> {
     const tipo = String(jugada?.type?.text ?? '').toLowerCase();
     const anota = !!jugada?.scoringPlay;
 
+    // Ninguno de los dos valores es fiable siempre: de 2012 a 2019 scoreValue
+    // da los triples como canastas de dos, y en 2021-22 pointsAttempted viene
+    // a cero. El que falla se queda corto, asi que vale el mayor.
     if (anota && principal) {
-      dame(periodo, principal).points += Number(jugada?.scoreValue ?? 0);
+      dame(periodo, principal).points += Math.max(
+        Number(jugada?.scoreValue ?? 0),
+        Number(jugada?.pointsAttempted ?? 0),
+      );
     }
 
     if (jugada?.shootingPlay && principal && !tipo.includes('heave')) {

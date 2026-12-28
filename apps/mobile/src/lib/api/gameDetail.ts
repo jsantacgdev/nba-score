@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { equiposDelPartido } from '@/lib/equipoEnPartido';
 import { calculateGameScore } from '@/lib/gameScore';
 import type { Game, GameBoxScoreEntry, GameDetail, GameLineupPlayer } from '@/types/domain';
 import type { Database } from '@/types/database';
@@ -59,15 +60,15 @@ function mapBoxScoreEntry(
     first_name: string;
     last_name: string;
     photo_url: string | null;
-    team_id: string | null;
   },
+  teamId: string,
 ): GameBoxScoreEntry {
   const baseEntry = {
     playerId: log.player_id,
     firstName: player.first_name,
     lastName: player.last_name,
     photoUrl: player.photo_url ?? undefined,
-    teamId: player.team_id ?? '',
+    teamId,
     // Con los segundos exactos, los minutos salen de ellos y no del redondeo
     minutes: log.seconds_played != null ? log.seconds_played / 60 : (log.minutes ?? 0),
     seconds: log.seconds_played ?? undefined,
@@ -90,6 +91,33 @@ function mapBoxScoreEntry(
     ...baseEntry,
     gameScore: calculateGameScore(baseEntry),
   };
+}
+
+/**
+ * Equipos por los que pasó cada jugador en una temporada. Solo se piden los
+ * de quienes no traen "is_home", que es lo que dice con quién jugaron.
+ */
+async function fetchEquiposTemporada(logs: GameLogRow[]): Promise<Map<string, Set<string>>> {
+  const equipos = new Map<string, Set<string>>();
+  const sinEquipo = logs.filter((l) => l.is_home === null);
+  const temporada = sinEquipo.find((l) => l.season)?.season;
+  if (!temporada) return equipos;
+
+  const { data, error } = await supabase
+    .from('player_season_teams')
+    .select('player_id, team_id')
+    .eq('season', temporada)
+    .in(
+      'player_id',
+      sinEquipo.map((l) => l.player_id),
+    );
+  if (error) throw error;
+
+  for (const { player_id, team_id } of data ?? []) {
+    if (!equipos.has(player_id)) equipos.set(player_id, new Set());
+    equipos.get(player_id)!.add(team_id);
+  }
+  return equipos;
 }
 
 export async function fetchGameDetail(gameId: string): Promise<GameDetail | null> {
@@ -146,21 +174,37 @@ export async function fetchGameDetail(gameId: string): Promise<GameDetail | null
 
   // Traemos datos de los jugadores en una sola query
   const playerIds = logs.map((l) => l.player_id);
-  const { data: players, error: playersError } = await supabase
-    .from('players')
-    .select('id, first_name, last_name, photo_url, team_id')
-    .in('id', playerIds);
+  const [{ data: players, error: playersError }, equiposTemporada] = await Promise.all([
+    supabase
+      .from('players')
+      .select('id, first_name, last_name, photo_url, team_id')
+      .in('id', playerIds),
+    fetchEquiposTemporada(logs),
+  ]);
 
   if (playersError) throw playersError;
 
   const playersMap = new Map((players ?? []).map((p) => [p.id, p]));
+
+  // Con quién jugó ese día, que no tiene por qué ser su equipo de ahora
+  const equipoDe = equiposDelPartido(
+    logs,
+    equiposTemporada,
+    new Map((players ?? []).map((p) => [p.id, p.team_id])),
+    {
+      homeTeamId: game.homeTeam.id,
+      awayTeamId: game.awayTeam.id,
+      scoreHome: game.scoreHome,
+      scoreAway: game.scoreAway,
+    },
+  );
 
   // Combinamos logs con datos de jugadores
   const allEntries: GameBoxScoreEntry[] = [];
   for (const log of logs) {
     const player = playersMap.get(log.player_id);
     if (!player) continue;
-    allEntries.push(mapBoxScoreEntry(log, player));
+    allEntries.push(mapBoxScoreEntry(log, player, equipoDe.get(log.player_id) ?? ''));
   }
 
   // Separamos por equipo
