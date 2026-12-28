@@ -443,6 +443,39 @@ function totalDeEquipo(jugadores: any, bloque: any): LineaEquipo | null {
   };
 }
 
+/** El aro en la pista de ESPN, que mide 50 pies de ancho. */
+const ARO_X = 25;
+
+/** Distancias de la linea de tres, en pies: el arco y las esquinas. */
+const ARCO = 23.75;
+const ESQUINA = 22;
+const FONDO_ESQUINA = 9;
+
+/**
+ * Puntos que valia un tiro, entrara o no.
+ *
+ * Ningun dato de ESPN es fiable siempre: de 2012 a 2019 scoreValue da los
+ * triples como canastas de dos, y en 2021-22 pointsAttempted viene a cero.
+ * El que falla se queda corto, asi que vale el mayor. Muchos fallados de
+ * antes de 2012 y casi todos los de 2021-22 no traen ninguno de los dos:
+ * salen del texto y, como no siempre dice si era un triple, de donde se
+ * tiro.
+ */
+function valorDelTiro(jugada: any): number {
+  const valor = Math.max(Number(jugada?.pointsAttempted ?? 0), Number(jugada?.scoreValue ?? 0));
+  if (valor) return valor;
+
+  if (/free throw/i.test(jugada?.type?.text ?? '')) return 1;
+  if (/three/i.test(jugada?.text ?? '')) return 3;
+
+  // Sin posicion, ESPN manda un numero negativo enorme
+  const x = Number(jugada?.coordinate?.x ?? NaN);
+  const y = Number(jugada?.coordinate?.y ?? NaN);
+  if (!(Math.abs(x) < 100 && Math.abs(y) < 100)) return 2;
+  const lado = Math.abs(x - ARO_X);
+  return Math.hypot(lado, y) >= ARCO || (lado >= ESQUINA && y <= FONDO_ESQUINA) ? 3 : 2;
+}
+
 /** Lo que puede bailar en los puntos sin dar el relato por incompleto. */
 const DESFASE_PUNTOS = 5;
 
@@ -495,7 +528,7 @@ function equiposDesdeResumen(datos: any): EquiposPartido | null {
 
     // Un tiro a la desesperada solo cuenta en el box score si entra
     if (jugada?.shootingPlay && (anota || !tipo.includes('heave'))) {
-      const intentados = Number(jugada?.pointsAttempted ?? 0);
+      const intentados = valorDelTiro(jugada);
       if (intentados === 1) {
         propio.ftAttempted += 1;
         if (anota) propio.ftMade += 1;
@@ -528,8 +561,7 @@ function equiposDesdeResumen(datos: any): EquiposPartido | null {
     }
   }
 
-  // Los puntos salen de los tiros y no de scoreValue, que hasta 2019 da los
-  // triples como canastas de dos
+  // Los puntos salen de los tiros, que ya llevan el valor corregido
   for (const cuarto of Object.values(porCuarto)) {
     for (const linea of Object.values(cuarto)) {
       linea.points = 2 * linea.fgMade + linea.fg3Made + linea.ftMade;
@@ -604,18 +636,12 @@ function jugadoresPorCuarto(datos: any): Record<number, JugadorEnVivoEspn[]> {
     const tipo = String(jugada?.type?.text ?? '').toLowerCase();
     const anota = !!jugada?.scoringPlay;
 
-    // Ninguno de los dos valores es fiable siempre: de 2012 a 2019 scoreValue
-    // da los triples como canastas de dos, y en 2021-22 pointsAttempted viene
-    // a cero. El que falla se queda corto, asi que vale el mayor.
     if (anota && principal) {
-      dame(periodo, principal).points += Math.max(
-        Number(jugada?.scoreValue ?? 0),
-        Number(jugada?.pointsAttempted ?? 0),
-      );
+      dame(periodo, principal).points += valorDelTiro(jugada);
     }
 
     if (jugada?.shootingPlay && principal && !tipo.includes('heave')) {
-      const intentados = Number(jugada?.pointsAttempted ?? 0);
+      const intentados = valorDelTiro(jugada);
       const tirador = dame(periodo, principal);
 
       if (intentados === 1) {
