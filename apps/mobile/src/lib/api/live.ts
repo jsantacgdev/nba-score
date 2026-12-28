@@ -1,6 +1,9 @@
 import type {
+  DesglosePartido,
+  EquiposPartido,
   GameBoxScoreEntry,
   JugadorEnVivoEspn,
+  LineaEquipo,
   LiveGame,
   LivePlayer,
   LiveScoreboardGame,
@@ -360,11 +363,209 @@ function vacio(espnId: string, nombre: string, teamAbbr: string): JugadorEnVivoE
   };
 }
 
-export async function fetchEstadisticasPorCuarto(
-  eventId: string,
-): Promise<Record<number, JugadorEnVivoEspn[]>> {
-  const datos = await pedirEspn<any>(`${BASE_ESPN}/summary?event=${eventId}`);
+function lineaVacia(): LineaEquipo {
+  return {
+    points: 0,
+    fgMade: 0,
+    fgAttempted: 0,
+    fg3Made: 0,
+    fg3Attempted: 0,
+    ftMade: 0,
+    ftAttempted: 0,
+    reboundsOffensive: 0,
+    reboundsDefensive: 0,
+    assists: 0,
+    steals: 0,
+    blocks: 0,
+    turnovers: 0,
+    fouls: 0,
+  };
+}
 
+/**
+ * Total de un equipo sumando a sus jugadores.
+ *
+ * ESPN tambien manda un bloque ya sumado, pero en los partidos anteriores a
+ * 2020 suele venir con los datos cambiados de sitio (4 asistencias, 0
+ * faltas). Solo se le hace caso si coincide con la suma, y entonces aporta
+ * lo que los jugadores no tienen: las perdidas de equipo, como agotar la
+ * posesion, y los puntos en la pintura o al contraataque.
+ */
+function totalDeEquipo(jugadores: any, bloque: any): LineaEquipo | null {
+  const estadisticas = jugadores?.statistics?.[0] ?? {};
+  const etiquetas: string[] = estadisticas.labels ?? [];
+  const total = lineaVacia();
+
+  for (const atleta of estadisticas.athletes ?? []) {
+    const valores: string[] = atleta?.stats ?? [];
+    if (!valores.length) continue;
+
+    const dato = (etiqueta: string) => valores[etiquetas.indexOf(etiqueta)];
+    const [fgM, fgA] = tiros(dato('FG'));
+    const [fg3M, fg3A] = tiros(dato('3PT'));
+    const [ftM, ftA] = tiros(dato('FT'));
+
+    total.points += entero(dato('PTS'));
+    total.fgMade += fgM;
+    total.fgAttempted += fgA;
+    total.fg3Made += fg3M;
+    total.fg3Attempted += fg3A;
+    total.ftMade += ftM;
+    total.ftAttempted += ftA;
+    total.reboundsOffensive += entero(dato('OREB'));
+    total.reboundsDefensive += entero(dato('DREB'));
+    total.assists += entero(dato('AST'));
+    total.steals += entero(dato('STL'));
+    total.blocks += entero(dato('BLK'));
+    total.turnovers += entero(dato('TO'));
+    total.fouls += entero(dato('PF'));
+  }
+
+  // Algunos partidos de 2016 y 2017 traen la tabla entera a cero
+  if (!total.fgAttempted) return null;
+
+  const deBloque = (nombre: string): number | undefined => {
+    const valor = (bloque?.statistics ?? []).find((s: any) => s?.name === nombre)?.displayValue;
+    return valor === undefined ? undefined : entero(valor);
+  };
+  const fiable =
+    deBloque('assists') === total.assists &&
+    deBloque('fouls') === total.fouls &&
+    deBloque('totalRebounds') === total.reboundsOffensive + total.reboundsDefensive;
+  if (!fiable) return total;
+
+  return {
+    ...total,
+    turnovers: deBloque('totalTurnovers') ?? total.turnovers,
+    pointsInPaint: deBloque('pointsInPaint'),
+    fastBreakPoints: deBloque('fastBreakPoints'),
+    largestLead: deBloque('largestLead'),
+  };
+}
+
+/** Lo que puede bailar en los puntos sin dar el relato por incompleto. */
+const DESFASE_PUNTOS = 5;
+
+/** Intentos con los que se decide si el relato de jugadas esta completo. */
+const CLAVES_TIRO = ['fgAttempted', 'fg3Attempted', 'ftAttempted'] as const;
+
+/**
+ * Estadisticas de los dos equipos, del partido y de cada cuarto.
+ *
+ * Los cuartos no los da nadie hechos: se cuentan jugada a jugada. En
+ * temporadas antiguas a muchos relatos les faltan tiros, asi que si no se
+ * parecen al total se descartan enteros.
+ */
+function equiposDesdeResumen(datos: any): EquiposPartido | null {
+  const abrevPorId = new Map<string, string>();
+  const total: Record<string, LineaEquipo> = {};
+
+  for (const equipo of datos?.boxscore?.players ?? []) {
+    const id = String(equipo?.team?.id ?? '');
+    const abrev = abreviatura(equipo?.team?.abbreviation);
+    const bloque = (datos?.boxscore?.teams ?? []).find((t: any) => String(t?.team?.id) === id);
+    const suma = totalDeEquipo(equipo, bloque);
+    if (!suma) return null;
+    abrevPorId.set(id, abrev);
+    total[abrev] = suma;
+  }
+
+  const [primero, segundo] = [...abrevPorId.values()];
+  if (!primero || !segundo) return null;
+  const equipos = [primero, segundo];
+
+  const porCuarto: Record<number, Record<string, LineaEquipo>> = {};
+
+  for (const jugada of datos?.plays ?? []) {
+    const periodo = Number(jugada?.period?.number ?? 0);
+    const abrev = abrevPorId.get(String(jugada?.team?.id ?? ''));
+    if (!periodo || !abrev) continue;
+
+    const cuarto = (porCuarto[periodo] ??= {
+      [primero]: lineaVacia(),
+      [segundo]: lineaVacia(),
+    });
+    const propio = cuarto[abrev];
+    const rival = cuarto[abrev === primero ? segundo : primero];
+    if (!propio || !rival) continue;
+
+    const texto = String(jugada?.text ?? '').toLowerCase();
+    const tipo = String(jugada?.type?.text ?? '').toLowerCase();
+    const anota = !!jugada?.scoringPlay;
+
+    // Un tiro a la desesperada solo cuenta en el box score si entra
+    if (jugada?.shootingPlay && (anota || !tipo.includes('heave'))) {
+      const intentados = Number(jugada?.pointsAttempted ?? 0);
+      if (intentados === 1) {
+        propio.ftAttempted += 1;
+        if (anota) propio.ftMade += 1;
+      } else if (intentados >= 2) {
+        propio.fgAttempted += 1;
+        if (anota) propio.fgMade += 1;
+        if (intentados === 3) {
+          propio.fg3Attempted += 1;
+          if (anota) propio.fg3Made += 1;
+        }
+        if (anota && texto.includes('assists')) propio.assists += 1;
+        if (!anota && texto.includes('blocks')) rival.blocks += 1;
+      }
+    }
+
+    // Sin jugador es un rebote de equipo, que el box score no suma
+    if (tipo.includes('rebound') && jugada?.participants?.length) {
+      if (tipo.includes('offensive')) propio.reboundsOffensive += 1;
+      else propio.reboundsDefensive += 1;
+    }
+
+    if (tipo.includes('turnover') || tipo === 'traveling') {
+      propio.turnovers += 1;
+      if (texto.includes('steals')) rival.steals += 1;
+    } else if (
+      (tipo.includes('foul') || tipo === 'offensive charge') &&
+      !tipo.includes('technical')
+    ) {
+      propio.fouls += 1;
+    }
+  }
+
+  // Los puntos salen de los tiros y no de scoreValue, que hasta 2019 da los
+  // triples como canastas de dos
+  for (const cuarto of Object.values(porCuarto)) {
+    for (const linea of Object.values(cuarto)) {
+      linea.points = 2 * linea.fgMade + linea.fg3Made + linea.ftMade;
+    }
+  }
+
+  const sumaCuartos = (abrev: string, clave: keyof LineaEquipo) =>
+    Object.values(porCuarto).reduce((t, cuarto) => t + (cuarto[abrev]?.[clave] ?? 0), 0);
+
+  // En directo las jugadas y el box score no van acompasados al segundo: se
+  // tolera un pequeño desfase antes de dar el relato por incompleto
+  const diferencia = (abrev: string, clave: keyof LineaEquipo) =>
+    Math.abs(sumaCuartos(abrev, clave) - (total[abrev]?.[clave] ?? 0));
+  const completo = equipos.every(
+    (abrev) =>
+      diferencia(abrev, 'points') <= DESFASE_PUNTOS &&
+      CLAVES_TIRO.every(
+        (clave) => diferencia(abrev, clave) <= Math.max(3, (total[abrev]?.[clave] ?? 0) * 0.1),
+      ),
+  );
+  if (!completo) return { total, porCuarto: {}, descuadra: false };
+
+  const claves = Object.keys(lineaVacia()) as (keyof LineaEquipo)[];
+  const descuadra = equipos.some((abrev) =>
+    claves.some((clave) => diferencia(abrev, clave) > 0),
+  );
+
+  return { total, porCuarto, descuadra };
+}
+
+export async function fetchDesglosePartido(eventId: string): Promise<DesglosePartido> {
+  const datos = await pedirEspn<any>(`${BASE_ESPN}/summary?event=${eventId}`);
+  return { jugadores: jugadoresPorCuarto(datos), equipos: equiposDesdeResumen(datos) };
+}
+
+function jugadoresPorCuarto(datos: any): Record<number, JugadorEnVivoEspn[]> {
   const ficha = new Map<string, { nombre: string; teamAbbr: string }>();
   for (const equipo of datos?.boxscore?.players ?? []) {
     const abrev = abreviatura(equipo?.team?.abbreviation);

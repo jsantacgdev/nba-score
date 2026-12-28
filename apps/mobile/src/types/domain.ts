@@ -756,6 +756,43 @@ export type JugadorEnVivoEspn = {
   plusMinus: number;
 };
 
+/** Estadisticas de un equipo, de todo el partido o de un solo cuarto. */
+export type LineaEquipo = {
+  points: number;
+  fgMade: number;
+  fgAttempted: number;
+  fg3Made: number;
+  fg3Attempted: number;
+  ftMade: number;
+  ftAttempted: number;
+  reboundsOffensive: number;
+  reboundsDefensive: number;
+  assists: number;
+  steals: number;
+  blocks: number;
+  turnovers: number;
+  fouls: number;
+  /** Solo del partido entero: ESPN no los reparte por cuartos. */
+  pointsInPaint?: number;
+  fastBreakPoints?: number;
+  largestLead?: number;
+};
+
+/** Las dos lineas de equipo, con la abreviatura de la NBA como clave. */
+export type EquiposPartido = {
+  total: Record<string, LineaEquipo>;
+  /** Vacio si el relato de jugadas no da para repartir por cuartos. */
+  porCuarto: Record<number, Record<string, LineaEquipo>>;
+  /** Los cuartos valen, pero su suma no clava el total. */
+  descuadra: boolean;
+};
+
+/** Lo que se saca del resumen de ESPN, cuarto a cuarto. */
+export type DesglosePartido = {
+  jugadores: Record<number, JugadorEnVivoEspn[]>;
+  equipos: EquiposPartido | null;
+};
+
 export type AwardHistoryEntry = {
   season: string;
   playerId?: string;

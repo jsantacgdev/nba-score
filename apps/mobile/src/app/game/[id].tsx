@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { PlayerAvatar } from '@/components/ui/PlayerAvatar';
 import { NumeroVivo } from '@/components/ui/NumeroVivo';
 import { useRelojVivo } from '@/hooks/useRelojVivo';
-import { useEstadisticasPorCuarto, useEventoEspn } from '@/hooks/useLive';
+import { useDesglosePartido, useEventoEspn } from '@/hooks/useLive';
 import { useGameDetail } from '@/hooks/useGameDetail';
 import { useTeamInjuries } from '@/hooks/useTeamRoster';
 import { esBaja, estadoLesion, tituloLesion } from '@/constants/injuries';
@@ -23,6 +23,7 @@ import type {
 } from '@/types/domain';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { GameDetailSkeleton } from '@/components/ui/Skeleton';
+import { ComparativaEquipos } from '@/components/game/ComparativaEquipos';
 import { CourtLineup } from '@/components/game/CourtLineup';
 import { HeadToHead } from '@/components/game/HeadToHead';
 import { ComoLlegan } from '@/components/game/ComoLlegan';
@@ -52,6 +53,7 @@ export default function GameDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, isLoading, error, refetch } = useGameDetail(id);
   const [vista, setVista] = useState<'stats' | 'court' | 'h2h'>('stats');
+  const [modoStats, setModoStats] = useState<'jugadores' | 'equipos'>('jugadores');
   const { data: marcadorVivo } = useLiveScoreboard();
   // El identificador de ESPN no es el de la NBA: se cruza por equipos
   const vivo = marcadorVivo?.find(
@@ -74,9 +76,18 @@ export default function GameDetailScreen() {
   const { data: quintetos } = useStartingLineups(usarDirecto ? undefined : id);
   const reloj = useRelojVivo(partido?.timeRemaining, partido?.liveUpdatedAt, enJuego);
   const [cuarto, setCuarto] = useState<number | null>(null);
-  const { data: eventoResuelto } = useEventoEspn(data?.game, vivo?.gameId, vista === 'stats');
+  const {
+    data: eventoResuelto,
+    isLoading: cargandoEvento,
+    isError: falloEvento,
+  } = useEventoEspn(data?.game, vivo?.gameId, vista === 'stats');
   const eventoEspn = vivo?.gameId ?? eventoResuelto ?? undefined;
-  const { data: porCuarto } = useEstadisticasPorCuarto(eventoEspn, vista === 'stats');
+  const {
+    data: desglose,
+    isLoading: cargandoDesglose,
+    isError: falloDesglose,
+  } = useDesglosePartido(eventoEspn, vista === 'stats');
+  const porCuarto = desglose?.jugadores;
   const cuartosDisponibles = useMemo(
     () =>
       Object.keys(porCuarto ?? {})
@@ -353,6 +364,23 @@ export default function GameDetailScreen() {
           </View>
         )}
 
+        {vista === 'stats' && jugado && (
+          <View style={styles.teamToggleRow}>
+            <TeamToggle
+              label="Jugadores"
+              color={colors.primary}
+              active={modoStats === 'jugadores'}
+              onPress={() => setModoStats('jugadores')}
+            />
+            <TeamToggle
+              label="Equipos"
+              color={colors.primary}
+              active={modoStats === 'equipos'}
+              onPress={() => setModoStats('equipos')}
+            />
+          </View>
+        )}
+
         {vista === 'stats' && jugado && cuartosDisponibles.length > 0 && (
           <ScrollView
             horizontal
@@ -411,6 +439,15 @@ export default function GameDetailScreen() {
               onDetalle={(p) => abrirDetalle(selectedTeam, p)}
             />
           </>
+        ) : jugado && modoStats === 'equipos' ? (
+          <ComparativaEquipos
+            home={game.homeTeam}
+            away={game.awayTeam}
+            data={desglose?.equipos}
+            cuarto={cuarto}
+            isLoading={cargandoEvento || cargandoDesglose}
+            isError={falloEvento || falloDesglose}
+          />
         ) : jugado ? (
           <>
             <TeamBoxScore

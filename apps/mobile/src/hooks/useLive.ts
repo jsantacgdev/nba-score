@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   claveEnfrentamiento,
-  fetchEstadisticasPorCuarto,
+  fetchDesglosePartido,
   fetchEventoEspn,
   fetchLiveBoxScore,
   fetchLiveGame,
@@ -175,10 +175,11 @@ export function useEventoEspn(game?: Game, yaConocido?: string, activo = true) {
   });
 }
 
-export function useEstadisticasPorCuarto(eventId?: string, activo = true) {
+/** Estadisticas de jugadores y equipos cuarto a cuarto, en una sola peticion. */
+export function useDesglosePartido(eventId?: string, activo = true) {
   return useQuery({
-    queryKey: ['estadisticasPorCuarto', eventId],
-    queryFn: () => fetchEstadisticasPorCuarto(eventId!),
+    queryKey: ['desglosePartido', eventId],
+    queryFn: () => fetchDesglosePartido(eventId!),
     enabled: !!eventId && activo,
     refetchInterval: (query) => (query.state.data ? REFRESCO_PARTIDO : REFRESCO_TRAS_FALLO),
     staleTime: REFRESCO_PARTIDO,
