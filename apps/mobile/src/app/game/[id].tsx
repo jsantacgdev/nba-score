@@ -24,6 +24,7 @@ import type {
 import { LoadingState } from '@/components/ui/LoadingState';
 import { GameDetailSkeleton } from '@/components/ui/Skeleton';
 import { ComparativaEquipos } from '@/components/game/ComparativaEquipos';
+import { EvolucionPartido } from '@/components/game/EvolucionPartido';
 import { CourtLineup } from '@/components/game/CourtLineup';
 import { HeadToHead } from '@/components/game/HeadToHead';
 import { ComoLlegan } from '@/components/game/ComoLlegan';
@@ -53,7 +54,9 @@ export default function GameDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, isLoading, error, refetch } = useGameDetail(id);
   const [vista, setVista] = useState<'stats' | 'court' | 'h2h'>('stats');
-  const [modoStats, setModoStats] = useState<'jugadores' | 'equipos'>('jugadores');
+  const [modoStats, setModoStats] = useState<'jugadores' | 'equipos' | 'evolucion'>(
+    'jugadores',
+  );
   const { data: marcadorVivo } = useLiveScoreboard();
   // El identificador de ESPN no es el de la NBA: se cruza por equipos
   const vivo = marcadorVivo?.find(
@@ -378,6 +381,12 @@ export default function GameDetailScreen() {
               active={modoStats === 'equipos'}
               onPress={() => setModoStats('equipos')}
             />
+            <TeamToggle
+              label="Evolución"
+              color={colors.primary}
+              active={modoStats === 'evolucion'}
+              onPress={() => setModoStats('evolucion')}
+            />
           </View>
         )}
 
@@ -444,6 +453,15 @@ export default function GameDetailScreen() {
             home={game.homeTeam}
             away={game.awayTeam}
             data={desglose?.equipos}
+            cuarto={cuarto}
+            isLoading={cargandoEvento || cargandoDesglose}
+            isError={falloEvento || falloDesglose}
+          />
+        ) : jugado && modoStats === 'evolucion' ? (
+          <EvolucionPartido
+            home={game.homeTeam}
+            away={game.awayTeam}
+            data={desglose?.evolucion}
             cuarto={cuarto}
             isLoading={cargandoEvento || cargandoDesglose}
             isError={falloEvento || falloDesglose}

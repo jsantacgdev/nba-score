@@ -787,10 +787,62 @@ export type EquiposPartido = {
   descuadra: boolean;
 };
 
+export type TipoCanasta = 'libre' | 'triple' | 'mate' | 'bandeja' | 'gancho' | 'palmeo' | 'tiro';
+
+/** Una canasta y el marcador que deja. */
+export type Canasta = {
+  id: string;
+  periodo: number;
+  /** Lo que queda de periodo, como lo da ESPN: "5:12" o "45.3". */
+  reloj: string;
+  /** Segundos jugados desde el salto inicial. */
+  segundo: number;
+  local: number;
+  visitante: number;
+  /** Abreviatura del equipo que anota. */
+  equipo: string;
+  puntos: number;
+  tipo: TipoCanasta;
+  metros?: number;
+  jugador: string;
+  asistente?: string;
+  /** Cuánto subió la probabilidad de ganar de quien anota, de 0 a 1. */
+  giro?: number;
+};
+
+/** El marcador a lo largo del partido. */
+export type Evolucion = {
+  local: string;
+  visitante: string;
+  canastas: Canasta[];
+  periodos: number;
+  /** Segundos jugados hasta ahora. */
+  jugado: number;
+  acabado: boolean;
+};
+
+export type LadoEvolucion = {
+  /** Mayor ventaja en el marcador. */
+  ventaja: number;
+  /** Más puntos seguidos sin que anote el rival. */
+  parcial: number;
+  /** Segundos por delante. */
+  delante: number;
+};
+
+export type ResumenEvolucion = {
+  local: LadoEvolucion;
+  visitante: LadoEvolucion;
+  empates: number;
+  /** Veces que cambió quién iba ganando. */
+  cambios: number;
+};
+
 /** Lo que se saca del resumen de ESPN, cuarto a cuarto. */
 export type DesglosePartido = {
   jugadores: Record<number, JugadorEnVivoEspn[]>;
   equipos: EquiposPartido | null;
+  evolucion: Evolucion | null;
 };
 
 export type AwardHistoryEntry = {
