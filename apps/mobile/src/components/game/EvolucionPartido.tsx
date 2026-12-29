@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Svg, { Line, Path, Text as SvgText } from 'react-native-svg';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { LoadingState } from '@/components/ui/LoadingState';
@@ -101,7 +102,12 @@ export function EvolucionPartido({ home, away, data, cuarto, isLoading, isError 
       </View>
 
       {cuarto !== null ? (
-        <Lista titulo="Canastas" canastas={agruparLibres(delPeriodo)} colores={colores} local={home} />
+        <Lista
+          titulo="Canastas"
+          canastas={agruparLibres(delPeriodo)}
+          colores={colores}
+          local={home}
+        />
       ) : (
         <>
           {enJuego && (
@@ -191,8 +197,7 @@ function Grafica({
     });
     return `${trazo}H${x(jugado)}`;
   };
-  const area = (limitar: (v: number) => number) =>
-    `${escalones(limitar)}V${y(0)}H${x(desde)}Z`;
+  const area = (limitar: (v: number) => number) => `${escalones(limitar)}V${y(0)}H${x(desde)}Z`;
   const positivo = (v: number) => Math.max(0, v);
   const negativo = (v: number) => Math.min(0, v);
 
@@ -212,6 +217,15 @@ function Grafica({
     const segundo = desde + (posicion / anchoUtil) * (hasta - desde);
     setDedo(Math.min(jugado, Math.max(desde, segundo)));
   };
+  // Sin distancia mínima la gráfica se queda el dedo antes que la pantalla, que
+  // así no se desplaza hasta soltarlo
+  const seguirDedo = Gesture.Pan()
+    .minDistance(0)
+    .runOnJS(true)
+    .onBegin((e) => señalar(e.x))
+    .onUpdate((e) => señalar(e.x))
+    .onFinalize(() => setDedo(null));
+
   const enDedo =
     dedo === null ? undefined : (tramo.filter((c) => c.segundo <= dedo).at(-1) ?? inicial);
   const marcador = enDedo ?? { local: 0, visitante: 0 };
@@ -236,108 +250,103 @@ function Grafica({
         )}
       </View>
 
-      <View
-        style={styles.lienzo}
-        onLayout={(e) => setAncho(e.nativeEvent.layout.width)}
-        accessible
-        accessibilityRole="image"
-        accessibilityLabel={`Gráfica de la ventaja entre ${evolucion.visitante} y ${evolucion.local}. La mayor fue de ${maxima} puntos.`}
-        onStartShouldSetResponder={() => true}
-        onMoveShouldSetResponder={() => true}
-        onResponderGrant={(e) => señalar(e.nativeEvent.locationX)}
-        onResponderMove={(e) => señalar(e.nativeEvent.locationX)}
-        onResponderRelease={() => setDedo(null)}
-        onResponderTerminate={() => setDedo(null)}
-      >
-        {ancho > 0 && (
-          // Sin esto el dedo cae sobre el dibujo y la posición sale relativa a él
-          <View pointerEvents="none">
-            <Svg width={ancho} height={ALTO}>
-              {guias.map((v) => (
+      <GestureDetector gesture={seguirDedo}>
+        <View
+          style={styles.lienzo}
+          onLayout={(e) => setAncho(e.nativeEvent.layout.width)}
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={`Gráfica de la ventaja entre ${evolucion.visitante} y ${evolucion.local}. La mayor fue de ${maxima} puntos.`}
+        >
+          {ancho > 0 && (
+            <View pointerEvents="none">
+              <Svg width={ancho} height={ALTO}>
+                {guias.map((v) => (
+                  <Line
+                    key={v}
+                    x1={0}
+                    x2={anchoUtil}
+                    y1={y(v)}
+                    y2={y(v)}
+                    stroke={colors.border}
+                    strokeWidth={1}
+                    strokeDasharray="3 4"
+                  />
+                ))}
+                {guias.map((v) => (
+                  <SvgText
+                    key={`t${v}`}
+                    x={ancho}
+                    y={y(v) + 4}
+                    fill={colors.textMuted}
+                    fontSize={11}
+                    fontFamily={fontFamily.medium}
+                    textAnchor="end"
+                  >
+                    {`+${Math.abs(v)}`}
+                  </SvgText>
+                ))}
+
+                {periodos.slice(1).map((p) => (
+                  <Line
+                    key={p}
+                    x1={x(inicioDePeriodo(p))}
+                    x2={x(inicioDePeriodo(p))}
+                    y1={0}
+                    y2={altoUtil}
+                    stroke={colors.border}
+                    strokeWidth={1}
+                  />
+                ))}
+                {periodos.map((p) => (
+                  <SvgText
+                    key={`p${p}`}
+                    x={x((inicioDePeriodo(p) + finDePeriodo(p)) / 2)}
+                    y={ALTO - 4}
+                    fill={colors.textMuted}
+                    fontSize={11}
+                    fontFamily={fontFamily.medium}
+                    textAnchor="middle"
+                  >
+                    {nombrePeriodo(p)}
+                  </SvgText>
+                ))}
+
+                <Path d={area(positivo)} fill={withAlpha(colores.visitante, 0.28)} />
+                <Path d={area(negativo)} fill={withAlpha(colores.local, 0.28)} />
+                <Path
+                  d={escalones(positivo)}
+                  stroke={colores.visitante}
+                  strokeWidth={2}
+                  fill="none"
+                />
+                <Path d={escalones(negativo)} stroke={colores.local} strokeWidth={2} fill="none" />
                 <Line
-                  key={v}
                   x1={0}
                   x2={anchoUtil}
-                  y1={y(v)}
-                  y2={y(v)}
-                  stroke={colors.border}
-                  strokeWidth={1}
-                  strokeDasharray="3 4"
+                  y1={y(0)}
+                  y2={y(0)}
+                  stroke={colors.borderStrong}
+                  strokeWidth={2}
                 />
-              ))}
-              {guias.map((v) => (
-                <SvgText
-                  key={`t${v}`}
-                  x={ancho}
-                  y={y(v) + 4}
-                  fill={colors.textMuted}
-                  fontSize={11}
-                  fontFamily={fontFamily.medium}
-                  textAnchor="end"
-                >
-                  {`+${Math.abs(v)}`}
-                </SvgText>
-              ))}
 
-              {periodos.slice(1).map((p) => (
-                <Line
-                  key={p}
-                  x1={x(inicioDePeriodo(p))}
-                  x2={x(inicioDePeriodo(p))}
-                  y1={0}
-                  y2={altoUtil}
-                  stroke={colors.border}
-                  strokeWidth={1}
-                />
-              ))}
-              {periodos.map((p) => (
-                <SvgText
-                  key={`p${p}`}
-                  x={x((inicioDePeriodo(p) + finDePeriodo(p)) / 2)}
-                  y={ALTO - 4}
-                  fill={colors.textMuted}
-                  fontSize={11}
-                  fontFamily={fontFamily.medium}
-                  textAnchor="middle"
-                >
-                  {nombrePeriodo(p)}
-                </SvgText>
-              ))}
-
-              <Path d={area(positivo)} fill={withAlpha(colores.visitante, 0.28)} />
-              <Path d={area(negativo)} fill={withAlpha(colores.local, 0.28)} />
-              <Path
-                d={escalones(positivo)}
-                stroke={colores.visitante}
-                strokeWidth={2}
-                fill="none"
-              />
-              <Path d={escalones(negativo)} stroke={colores.local} strokeWidth={2} fill="none" />
-              <Line
-                x1={0}
-                x2={anchoUtil}
-                y1={y(0)}
-                y2={y(0)}
-                stroke={colors.borderStrong}
-                strokeWidth={2}
-              />
-
-              {dedo !== null && (
-                <Line
-                  x1={x(dedo)}
-                  x2={x(dedo)}
-                  y1={0}
-                  y2={altoUtil}
-                  stroke={colors.text}
-                  strokeWidth={1}
-                />
-              )}
-            </Svg>
-            <Text style={[styles.lado, styles.ladoArriba]}>{evolucion.visitante}</Text>
-            <Text style={[styles.lado, styles.ladoAbajo]}>{evolucion.local}</Text>
-          </View>
-        )}
-      </View>
+                {dedo !== null && (
+                  <Line
+                    x1={x(dedo)}
+                    x2={x(dedo)}
+                    y1={0}
+                    y2={altoUtil}
+                    stroke={colors.text}
+                    strokeWidth={1}
+                  />
+                )}
+              </Svg>
+              <Text style={[styles.lado, styles.ladoArriba]}>{evolucion.visitante}</Text>
+              <Text style={[styles.lado, styles.ladoAbajo]}>{evolucion.local}</Text>
+            </View>
+          )}
+        </View>
+      </GestureDetector>
     </View>
   );
 }
@@ -391,9 +400,7 @@ function describir(canasta: Canasta & { libres?: number }): string {
   // En una bandeja o un mate la distancia no dice nada
   const conDistancia = canasta.tipo === 'triple' || canasta.tipo === 'tiro';
   const distancia =
-    conDistancia && canasta.metros
-      ? ` a ${canasta.metros.toFixed(1).replace('.', ',')} m`
-      : '';
+    conDistancia && canasta.metros ? ` a ${canasta.metros.toFixed(1).replace('.', ',')} m` : '';
   const pase = canasta.asistente ? ` · pase de ${canasta.asistente}` : '';
   return `${ACCION[canasta.tipo]}${distancia}${pase}`;
 }
@@ -433,7 +440,9 @@ function Lista({
                   ]}
                 />
                 <View style={styles.reloj}>
-                  {conPeriodo && <Text style={styles.relojPeriodo}>{nombrePeriodo(c.periodo)}</Text>}
+                  {conPeriodo && (
+                    <Text style={styles.relojPeriodo}>{nombrePeriodo(c.periodo)}</Text>
+                  )}
                   <Text style={styles.relojTexto}>{c.reloj}</Text>
                 </View>
                 <View style={styles.canastaTextos}>
