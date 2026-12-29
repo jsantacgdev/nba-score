@@ -6,11 +6,12 @@ import { colors } from '@/constants/theme';
 import { supabase } from '@/lib/supabase';
 
 /**
- * Avisos de inicio y final de los partidos de los equipos favoritos.
+ * Avisos de inicio y final de los partidos de los equipos favoritos, y del
+ * final de los de los jugadores favoritos, con lo que han hecho.
  *
  * Los manda el servidor (función notify-games) por push, porque el final
  * de un partido no se puede programar en el móvil: no se sabe cuándo
- * acaba. La app solo da su token y la lista de equipos que sigue.
+ * acaba. La app solo da su token y a qué equipos y jugadores sigue.
  */
 
 const CLAVE_ACTIVAS = 'notifications:enabled';
@@ -52,7 +53,7 @@ export async function prepararCanal(): Promise<void> {
   // HIGH para que salga como aviso flotante y no solo en la barra
   await Notifications.setNotificationChannelAsync(CANAL, {
     name: 'Partidos',
-    description: 'Inicio y resultado final de tus equipos favoritos',
+    description: 'Inicio y resultado final de tus equipos y jugadores favoritos',
     importance: Notifications.AndroidImportance.HIGH,
     vibrationPattern: [0, 250, 250, 250],
     lightColor: colors.primary,
@@ -77,8 +78,13 @@ async function tokenPush(): Promise<string> {
   return data;
 }
 
-/** Le dice al servidor qué equipos sigue este móvil y si quiere avisos. */
-export async function registrarEnServidor(teamIds: string[], activas: boolean): Promise<void> {
+export type Seguidos = { teamIds: string[]; playerIds: string[] };
+
+/** Le dice al servidor a quién sigue este móvil y si quiere avisos. */
+export async function registrarEnServidor(
+  { teamIds, playerIds }: Seguidos,
+  activas: boolean,
+): Promise<void> {
   if (!avisosDisponibles) return;
 
   const token = await tokenPush();
@@ -86,6 +92,7 @@ export async function registrarEnServidor(teamIds: string[], activas: boolean): 
     p_token: token,
     p_team_ids: teamIds,
     p_enabled: activas,
+    p_player_ids: playerIds,
   });
   if (error) throw new Error(error.message);
 }

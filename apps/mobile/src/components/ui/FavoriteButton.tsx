@@ -8,20 +8,30 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { useIsFavoriteTeam, useToggleFavoriteTeam } from '@/hooks/useFavorites';
+import { useIsFavorite, useToggleFavorite } from '@/hooks/useFavorites';
+import type { TipoFavorito } from '@/lib/favorites';
 import { colors, spacing } from '@/constants/theme';
 import * as Haptics from 'expo-haptics';
 
-const AnimatedIonicons = Animated.createAnimatedComponent(Ionicons);
+export function FavoriteTeamButton({ teamId, size }: { teamId: string; size?: number }) {
+  return <FavoriteButton tipo="teams" id={teamId} size={size} />;
+}
 
-type Props = {
-  teamId: string;
+export function FavoritePlayerButton({ playerId, size }: { playerId: string; size?: number }) {
+  return <FavoriteButton tipo="players" id={playerId} size={size} />;
+}
+
+function FavoriteButton({
+  tipo,
+  id,
+  size = 24,
+}: {
+  tipo: TipoFavorito;
+  id: string;
   size?: number;
-};
-
-export function FavoriteTeamButton({ teamId, size = 24 }: Props) {
-  const isFavorite = useIsFavoriteTeam(teamId);
-  const toggle = useToggleFavoriteTeam();
+}) {
+  const isFavorite = useIsFavorite(tipo, id);
+  const toggle = useToggleFavorite(tipo);
   const scale = useSharedValue(1);
   const isFirstRender = useRef(true);
 
@@ -46,21 +56,25 @@ export function FavoriteTeamButton({ teamId, size = 24 }: Props) {
     Haptics.impactAsync(
       isFavorite ? Haptics.ImpactFeedbackStyle.Light : Haptics.ImpactFeedbackStyle.Medium,
     );
-    toggle.mutate({ teamId, isFavorite });
+    toggle.mutate({ id, isFavorite });
   };
 
   return (
     <Pressable
       onPress={handlePress}
+      accessibilityRole="button"
+      accessibilityLabel={isFavorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
+      accessibilityState={{ selected: isFavorite }}
       hitSlop={8}
       style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
     >
-      <AnimatedIonicons
-        name={isFavorite ? 'star' : 'star-outline'}
-        size={size}
-        color={isFavorite ? colors.primary : colors.textSecondary}
-        style={animatedStyle}
-      />
+      <Animated.View style={animatedStyle}>
+        <Ionicons
+          name={isFavorite ? 'star' : 'star-outline'}
+          size={size}
+          color={isFavorite ? colors.primary : colors.textSecondary}
+        />
+      </Animated.View>
     </Pressable>
   );
 }

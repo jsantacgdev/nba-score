@@ -1,33 +1,37 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { addFavoriteTeam, getFavoriteTeamIds, removeFavoriteTeam } from '@/lib/favorites';
+import { getFavoriteIds, setFavorite, type TipoFavorito } from '@/lib/favorites';
 
-const FAVORITES_KEY = ['favorites', 'teams'];
+const claveDe = (tipo: TipoFavorito) => ['favorites', tipo];
 
-export function useFavoriteTeamIds() {
+function useFavoriteIds(tipo: TipoFavorito) {
   return useQuery({
-    queryKey: FAVORITES_KEY,
-    queryFn: getFavoriteTeamIds,
+    queryKey: claveDe(tipo),
+    queryFn: () => getFavoriteIds(tipo),
     staleTime: Infinity,
   });
 }
 
-export function useIsFavoriteTeam(teamId: string) {
-  const { data } = useFavoriteTeamIds();
-  return (data ?? []).includes(teamId);
+export function useFavoriteTeamIds() {
+  return useFavoriteIds('teams');
 }
 
-export function useToggleFavoriteTeam() {
+export function useFavoritePlayerIds() {
+  return useFavoriteIds('players');
+}
+
+export function useIsFavorite(tipo: TipoFavorito, id: string) {
+  const { data } = useFavoriteIds(tipo);
+  return (data ?? []).includes(id);
+}
+
+export function useToggleFavorite(tipo: TipoFavorito) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ teamId, isFavorite }: { teamId: string; isFavorite: boolean }) => {
-      if (isFavorite) {
-        return removeFavoriteTeam(teamId);
-      }
-      return addFavoriteTeam(teamId);
-    },
+    mutationFn: ({ id, isFavorite }: { id: string; isFavorite: boolean }) =>
+      setFavorite(tipo, id, !isFavorite),
     onSuccess: (newList) => {
-      queryClient.setQueryData(FAVORITES_KEY, newList);
+      queryClient.setQueryData(claveDe(tipo), newList);
     },
   });
 }

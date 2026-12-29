@@ -1,5 +1,6 @@
 // Avisa a cada móvil cuando empieza y cuando acaba un partido de sus
-// equipos favoritos.
+// equipos favoritos, y cuando acaba uno en el que ha jugado alguno de sus
+// jugadores favoritos, con lo que ha hecho.
 //
 // La llama pg_cron cada minuto (ver la migración push_notifications). El
 // estado sale del marcador de ESPN y no de la tabla games, que solo se
@@ -7,6 +8,7 @@
 // ese retraso ya no sirve.
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { type Jugador, lineasDeResumen, textosPorJugador } from './jugadores.ts';
 
 const SECRETO = Deno.env.get('NOTIFY_GAMES_SECRET');
 
@@ -16,7 +18,9 @@ const supabase = createClient(
   { auth: { persistSession: false } },
 );
 
-const ESPN_SCOREBOARD = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard';
+const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba';
+const ESPN_SCOREBOARD = `${ESPN}/scoreboard`;
+const ESPN_RESUMEN = `${ESPN}/summary`;
 // ESPN responde 403 a todo User-Agent que empiece por "Deno", que es el que
 // pone fetch aquí por defecto. Con este responde normal.
 const CABECERAS_ESPN = { 'User-Agent': 'nba-scores/1.0', Accept: 'application/json' };
@@ -51,7 +55,7 @@ type Partido = {
 
 type Equipo = { id: string; name: string; abbreviation: string };
 
-type Dispositivo = { token: string; team_ids: string[] };
+type Dispositivo = { token: string; team_ids: string[]; player_ids: string[] };
 
 type EventoEspn = {
   id: string;
@@ -97,13 +101,20 @@ Deno.serve(async (req) => {
 async function revisar() {
   const { data: filasDispositivos, error: errorDispositivos } = await supabase
     .from('push_devices')
-    .select('token, team_ids')
+    .select('token, team_ids, player_ids')
     .eq('enabled', true);
   if (errorDispositivos) throw errorDispositivos;
   const dispositivos = (filasDispositivos ?? []) as Dispositivo[];
 
-  const seguidos = [...new Set(dispositivos.flatMap((d) => d.team_ids))];
-  if (seguidos.length === 0) return { avisos: 0, motivo: 'nadie sigue equipos' };
+  // De un jugador interesan los partidos del equipo en el que está
+  const jugadores = await jugadoresSeguidos(dispositivos);
+  const seguidos = [
+    ...new Set([
+      ...dispositivos.flatMap((d) => d.team_ids),
+      ...jugadores.flatMap((j) => (j.team_id ? [j.team_id] : [])),
+    ]),
+  ];
+  if (seguidos.length === 0) return { avisos: 0, motivo: 'nadie sigue nada' };
 
   const ahora = Date.now();
   // Los ids de equipo son numéricos (los de la NBA), así que van tal cual
@@ -173,10 +184,24 @@ async function revisar() {
     const local = equipoPorId.get(partido.home_team_id);
     if (!visitante || !local) continue;
 
-    const destinatarios = dispositivos.filter(
-      (d) => d.team_ids.includes(partido.home_team_id) || d.team_ids.includes(partido.away_team_id),
-    );
-    if (destinatarios.length === 0) continue;
+    const equiposPartido = [partido.home_team_id, partido.away_team_id];
+    const candidatos =
+      momento === 'final'
+        ? jugadores.filter((j) => j.team_id && equiposPartido.includes(j.team_id))
+        : [];
+    const lineas = candidatos.length ? await lineasDe(evento.id, candidatos) : new Map();
+
+    // Quien solo sigue a un jugador no recibe nada si ese día no jugó
+    const destinatarios = dispositivos
+      .map((d) => ({
+        token: d.token,
+        sigueEquipo: d.team_ids.some((id) => equiposPartido.includes(id)),
+        lineas: d.player_ids.flatMap((id) => lineas.get(id) ?? []),
+      }))
+      .filter((d) => d.sigueEquipo || d.lineas.length > 0);
+    // Un final sin nadie a quien avisar también se apunta: si no, se
+    // volvería a pedir su box score cada minuto
+    if (destinatarios.length === 0 && momento === 'start') continue;
 
     // Se reserva antes de enviar: si otra ejecución ya lo cogió, no sale doble
     const { data: reservado, error: errorReserva } = await supabase
@@ -187,13 +212,14 @@ async function revisar() {
       )
       .select('game_id');
     if (errorReserva) throw errorReserva;
-    if (!reservado?.length) continue;
+    if (!reservado?.length || destinatarios.length === 0) continue;
 
     const { title, body } = texto(momento, visitante, local, evento);
     const mensajes: MensajeExpo[] = destinatarios.map((d) => ({
       to: d.token,
       title,
-      body,
+      // Las líneas van primero: Android recorta el aviso plegado
+      body: [...d.lineas, body].join('\n'),
       data: { gameId: partido.id },
       channelId: CANAL,
       priority: 'high',
@@ -212,6 +238,37 @@ async function revisar() {
   }
 
   return { avisos, detalle };
+}
+
+async function jugadoresSeguidos(dispositivos: Dispositivo[]): Promise<Jugador[]> {
+  const ids = [...new Set(dispositivos.flatMap((d) => d.player_ids))];
+  if (ids.length === 0) return [];
+  const { data, error } = await supabase
+    .from('players')
+    .select('id, first_name, last_name, team_id')
+    .in('id', ids);
+  if (error) throw error;
+  return (data ?? []) as Jugador[];
+}
+
+/**
+ * Lo que hicieron estos jugadores, por id. Si ESPN falla dos veces se queda
+ * vacío: el aviso del resultado a quien sigue al equipo no espera por esto.
+ */
+async function lineasDe(eventoId: string, jugadores: Jugador[]): Promise<Map<string, string>> {
+  for (let intento = 1; intento <= 2; intento++) {
+    try {
+      const respuesta = await fetch(`${ESPN_RESUMEN}?event=${eventoId}`, {
+        headers: CABECERAS_ESPN,
+      });
+      if (!respuesta.ok) throw new Error(`ESPN respondió ${respuesta.status}`);
+      return textosPorJugador(jugadores, lineasDeResumen(await respuesta.json()));
+    } catch (error) {
+      console.warn(`Sin box score de ${eventoId} (intento ${intento}):`, String(error));
+      if (intento === 1) await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
+  return new Map();
 }
 
 function texto(momento: Momento, visitante: Equipo, local: Equipo, evento: EventoEspn) {

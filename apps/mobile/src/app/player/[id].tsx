@@ -14,6 +14,7 @@ import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { RachasEHitos } from '@/components/player/RachasEHitos';
+import { FavoritePlayerButton } from '@/components/ui/FavoriteButton';
 import { PlayerAvatar } from '@/components/ui/PlayerAvatar';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { Trophy, awardLabel } from '@/components/ui/Trophy';
@@ -219,7 +220,19 @@ export default function PlayerDetailScreen() {
   return (
     <>
       {/* Sin título: el nombre ya está en grande en la cabecera */}
-      <Stack.Screen options={{ title: '' }} />
+      <Stack.Screen
+        options={{
+          title: '',
+          // De un retirado no hay partidos que seguir
+          headerRight: isRetired
+            ? undefined
+            : () => (
+                <View style={styles.favorito}>
+                  <FavoritePlayerButton playerId={playerId} />
+                </View>
+              ),
+        }}
+      />
       <FlatList
         style={styles.container}
         data={rows}
@@ -1661,6 +1674,7 @@ const styles = StyleSheet.create({
   },
 
   // Medias de temporada
+  favorito: { marginRight: spacing.sm },
   maximosCard: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,

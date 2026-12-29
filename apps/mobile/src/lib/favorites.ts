@@ -1,10 +1,15 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const STORAGE_KEY = 'favorites:teams';
+const CLAVES = {
+  teams: 'favorites:teams',
+  players: 'favorites:players',
+} as const;
 
-export async function getFavoriteTeamIds(): Promise<string[]> {
+export type TipoFavorito = keyof typeof CLAVES;
+
+export async function getFavoriteIds(tipo: TipoFavorito): Promise<string[]> {
   try {
-    const raw = await AsyncStorage.getItem(STORAGE_KEY);
+    const raw = await AsyncStorage.getItem(CLAVES[tipo]);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
@@ -13,21 +18,14 @@ export async function getFavoriteTeamIds(): Promise<string[]> {
   }
 }
 
-export async function setFavoriteTeamIds(ids: string[]): Promise<void> {
-  await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(ids));
-}
-
-export async function addFavoriteTeam(teamId: string): Promise<string[]> {
-  const current = await getFavoriteTeamIds();
-  if (current.includes(teamId)) return current;
-  const next = [...current, teamId];
-  await setFavoriteTeamIds(next);
-  return next;
-}
-
-export async function removeFavoriteTeam(teamId: string): Promise<string[]> {
-  const current = await getFavoriteTeamIds();
-  const next = current.filter((id) => id !== teamId);
-  await setFavoriteTeamIds(next);
+/** Marca o desmarca un favorito y devuelve cómo queda la lista. */
+export async function setFavorite(
+  tipo: TipoFavorito,
+  id: string,
+  favorito: boolean,
+): Promise<string[]> {
+  const otros = (await getFavoriteIds(tipo)).filter((x) => x !== id);
+  const next = favorito ? [...otros, id] : otros;
+  await AsyncStorage.setItem(CLAVES[tipo], JSON.stringify(next));
   return next;
 }

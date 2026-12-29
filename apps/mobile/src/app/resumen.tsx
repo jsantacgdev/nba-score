@@ -11,6 +11,7 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { usePaddingInferior } from '@/hooks/useBottomInset';
+import { useFavoritePlayerIds } from '@/hooks/useFavorites';
 import { useNochesVecinas, useResumenNoche, useUltimaNoche } from '@/hooks/useNoche';
 import { formatNoche } from '@/lib/format';
 import { comoSeDecidio, diaDeNoche, esTripleDoble } from '@/lib/noche';
@@ -118,6 +119,8 @@ function Contenido({
 }) {
   const [mejor, ...resto] = actuaciones;
   const triplesDobles = actuaciones.filter(esTripleDoble);
+  const { data: favoritos = [] } = useFavoritePlayerIds();
+  const tuyos = actuaciones.filter((a) => favoritos.includes(a.playerId));
 
   return (
     <>
@@ -138,6 +141,16 @@ function Contenido({
             pie={resultadoDe(mejor)}
           />
         </View>
+      )}
+
+      {tuyos.length > 0 && (
+        <Seccion titulo="Tus jugadores">
+          <Tarjeta>
+            {tuyos.map((a) => (
+              <ActuacionRow key={a.playerId} actuacion={a} />
+            ))}
+          </Tarjeta>
+        </Seccion>
       )}
 
       {resto.length > 0 && (

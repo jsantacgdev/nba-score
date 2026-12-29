@@ -9,7 +9,7 @@ import {
   prepararCanal,
   registrarEnServidor,
 } from '@/lib/notifications';
-import { useFavoriteTeamIds } from '@/hooks/useFavorites';
+import { useFavoritePlayerIds, useFavoriteTeamIds } from '@/hooks/useFavorites';
 
 const CLAVE_ACTIVAS = ['notificationsEnabled'];
 
@@ -23,14 +23,16 @@ export function useNotificationsEnabled() {
 
 export function useToggleNotifications() {
   const queryClient = useQueryClient();
-  const { data: favoriteIds = [] } = useFavoriteTeamIds();
+  const { data: teamIds = [] } = useFavoriteTeamIds();
+  const { data: playerIds = [] } = useFavoritePlayerIds();
+  const seguidos = { teamIds, playerIds };
 
   return useMutation({
     mutationFn: async (activar: boolean) => {
       if (!activar) {
         // Aunque el servidor no conteste, en el móvil quedan apagados
         await guardarActivadas(false);
-        await registrarEnServidor(favoriteIds, false).catch(() => {});
+        await registrarEnServidor(seguidos, false).catch(() => {});
         return { activadas: false };
       }
 
@@ -39,7 +41,7 @@ export function useToggleNotifications() {
 
       await prepararCanal();
       // Solo se marcan como activos si el servidor ya tiene el token
-      await registrarEnServidor(favoriteIds, true);
+      await registrarEnServidor(seguidos, true);
       await guardarActivadas(true);
       return { activadas: true };
     },
@@ -56,21 +58,23 @@ export function useToggleNotifications() {
  */
 export function useSyncPushRegistration() {
   const { data: activas = false } = useNotificationsEnabled();
-  const { data: favoriteIds, isSuccess } = useFavoriteTeamIds();
+  const { data: teamIds } = useFavoriteTeamIds();
+  const { data: playerIds } = useFavoritePlayerIds();
 
-  const clave = [...(favoriteIds ?? [])].sort().join(',');
+  const cargados = !!teamIds && !!playerIds;
+  const clave = [teamIds, playerIds].map((ids) => [...(ids ?? [])].sort().join(',')).join('|');
 
   useEffect(() => {
     limpiarAvisosLocales().catch(() => {});
   }, []);
 
   useEffect(() => {
-    if (!avisosDisponibles || !activas || !isSuccess) return;
+    if (!avisosDisponibles || !activas || !teamIds || !playerIds) return;
     // El canal también, por si se activaron con la versión anterior
     prepararCanal()
-      .then(() => registrarEnServidor(favoriteIds ?? [], true))
+      .then(() => registrarEnServidor({ teamIds, playerIds }, true))
       .catch((error) => {
         console.warn('No se pudo registrar el móvil para los avisos:', error);
       });
-  }, [activas, isSuccess, clave]);
+  }, [activas, cargados, clave]);
 }

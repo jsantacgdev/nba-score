@@ -15,11 +15,17 @@ import { SearchButton } from '@/components/ui/SearchButton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { ErrorState } from '@/components/ui/ErrorState';
-import { useFavoriteTeamIds } from '@/hooks/useFavorites';
+import { ActuacionRow } from '@/components/game/ActuacionRow';
+import { PlayerAvatar } from '@/components/ui/PlayerAvatar';
+import { useFavoritePlayerIds, useFavoriteTeamIds } from '@/hooks/useFavorites';
+import { useFavoritePlayers } from '@/hooks/useFavoritePlayers';
 import { useFavoritesTimeline } from '@/hooks/useFavoritesTimeline';
 import { useNotificationsEnabled, useToggleNotifications } from '@/hooks/useNotifications';
+import { formatDayMonth } from '@/lib/format';
+import { esDeAnoche } from '@/lib/noche';
 import { avisosDisponibles } from '@/lib/notifications';
 import { colors, fontFamily, fontSize, radius, spacing, type } from '@/constants/theme';
+import type { FavoritePlayer } from '@/types/domain';
 
 export default function FavoritesScreen() {
   const { data: favoriteIds = [], isLoading: loadingIds } = useFavoriteTeamIds();
@@ -31,7 +37,17 @@ export default function FavoritesScreen() {
     isRefetching,
   } = useFavoritesTimeline();
 
-  const isLoading = loadingIds || loadingGames;
+  const { data: playerIds = [], isLoading: loadingPlayerIds } = useFavoritePlayerIds();
+  const jugadores = useFavoritePlayers();
+
+  const isLoading = loadingIds || loadingGames || loadingPlayerIds || jugadores.isLoading;
+  const fallo = error ?? jugadores.error;
+  const sigueAlguno = favoriteIds.length > 0 || playerIds.length > 0;
+
+  const recargar = () => {
+    if (favoriteIds.length > 0) void refetch();
+    if (playerIds.length > 0) void jugadores.refetch();
+  };
 
   const { data: avisosActivos = false } = useNotificationsEnabled();
   const alternarAvisos = useToggleNotifications();
@@ -54,7 +70,7 @@ export default function FavoritesScreen() {
         <SearchButton />
       </View>
 
-      {avisosDisponibles && favoriteIds.length > 0 && (
+      {avisosDisponibles && sigueAlguno && (
         <View style={styles.avisoCard}>
           <Ionicons
             name={avisosActivos ? 'notifications' : 'notifications-off-outline'}
@@ -64,9 +80,7 @@ export default function FavoritesScreen() {
           <View style={styles.avisoTexto}>
             <Text style={styles.avisoTitulo}>Avisos de partido</Text>
             <Text style={styles.avisoDetalle}>
-              {avisosActivos
-                ? 'Al empezar y al acabar cada partido'
-                : 'Te avisamos cuando empiezan y acaban los partidos de tus equipos'}
+              {textoAvisos(favoriteIds.length > 0, playerIds.length > 0)}
             </Text>
           </View>
           <Switch
@@ -93,35 +107,29 @@ export default function FavoritesScreen() {
       )}
 
       {/* Estado: cargando */}
-      {isLoading && favoriteIds.length > 0 && <LoadingState message="Cargando partidos..." />}
+      {isLoading && sigueAlguno && <LoadingState message="Cargando favoritos..." />}
 
       {/* Estado: error */}
-      {error && (
+      {!isLoading && fallo && (
         <ErrorState
-          title="No se pueden cargar los partidos"
+          title="No se pueden cargar los favoritos"
           message="Comprueba tu conexión e inténtalo de nuevo."
-          onRetry={refetch}
+          onRetry={recargar}
         />
       )}
 
-      {/* Estado: sin equipos favoritos */}
-      {!isLoading && favoriteIds.length === 0 && (
+      {/* Estado: sin favoritos */}
+      {!isLoading && !sigueAlguno && (
         <View style={styles.emptyWrapper}>
           <EmptyState
             icon="star-outline"
-            title="Aún no sigues ningún equipo"
-            message="Ve a Equipos y marca tus preferidos con la estrella para verlos aquí."
+            title="Aún no sigues a nadie"
+            message="Marca con la estrella tus equipos y jugadores preferidos para verlos aquí."
             action={
-              <Pressable
-                onPress={() => router.push('/(tabs)/teams')}
-                accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.actionButton,
-                  pressed && styles.actionButtonPressed,
-                ]}
-              >
-                <Text style={styles.actionButtonText}>Explorar equipos</Text>
-              </Pressable>
+              <View style={styles.acciones}>
+                <Accion texto="Ver equipos" onPress={() => router.push('/(tabs)/teams')} />
+                <Accion texto="Buscar jugadores" onPress={() => router.push('/search')} />
+              </View>
             }
           />
         </View>
@@ -129,8 +137,9 @@ export default function FavoritesScreen() {
 
       {/* Estado: con equipos pero sin partidos */}
       {!isLoading &&
-        !error &&
+        !fallo &&
         favoriteIds.length > 0 &&
+        playerIds.length === 0 &&
         upcoming.length === 0 &&
         past.length === 0 && (
           <View style={styles.emptyWrapper}>
@@ -142,25 +151,37 @@ export default function FavoritesScreen() {
           </View>
         )}
 
-      {/* Lista de partidos */}
+      {/* Jugadores y partidos */}
       {!isLoading &&
-        !error &&
-        favoriteIds.length > 0 &&
-        (upcoming.length > 0 || past.length > 0) && (
+        !fallo &&
+        (playerIds.length > 0 || upcoming.length > 0 || past.length > 0) && (
           <FlatList
             data={[]}
             renderItem={() => null}
             contentContainerStyle={styles.listContent}
             refreshControl={
               <RefreshControl
-                refreshing={isRefetching}
-                onRefresh={() => void refetch()}
+                refreshing={isRefetching || jugadores.isRefetching}
+                onRefresh={recargar}
                 tintColor={colors.primary}
                 colors={[colors.primary]}
               />
             }
             ListHeaderComponent={
               <View>
+                {jugadores.data && playerIds.length > 0 && (
+                  <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>Tus jugadores</Text>
+                    <View style={styles.tarjeta}>
+                      {jugadores.data.map((j, i) => (
+                        <View key={j.playerId} style={i > 0 && styles.conSeparador}>
+                          <FilaJugador jugador={j} />
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                )}
+
                 {/* Próximos partidos */}
                 {upcoming.length > 0 && (
                   <View style={styles.section}>
@@ -185,6 +206,56 @@ export default function FavoritesScreen() {
           />
         )}
     </SafeAreaView>
+  );
+}
+
+function textoAvisos(equipos: boolean, jugadores: boolean): string {
+  if (!jugadores) return 'Al empezar y al acabar los partidos de tus equipos';
+  if (!equipos) return 'Al acabar los partidos de tus jugadores, con lo que han hecho';
+  return 'Al empezar y al acabar los partidos de tus equipos, y al acabar los de tus jugadores, con lo que han hecho';
+}
+
+function FilaJugador({ jugador }: { jugador: FavoritePlayer }) {
+  if (jugador.ultima) {
+    const { startsAt } = jugador.ultima.partido;
+    return (
+      <ActuacionRow
+        actuacion={jugador.ultima}
+        cuando={esDeAnoche(startsAt) ? 'Anoche' : formatDayMonth(startsAt)}
+      />
+    );
+  }
+
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/player/[id]', params: { id: jugador.playerId } })}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.sinJugar, pressed && styles.sinJugarPressed]}
+    >
+      <PlayerAvatar
+        photoUrl={jugador.photoUrl}
+        initials={`${jugador.firstName[0] ?? ''}${jugador.lastName[0] ?? ''}`}
+        size={44}
+      />
+      <View style={styles.sinJugarTextos}>
+        <Text style={styles.sinJugarNombre} numberOfLines={1}>
+          {jugador.firstName} {jugador.lastName}
+        </Text>
+        <Text style={styles.sinJugarDetalle}>Sin jugar en el último mes</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+function Accion({ texto, onPress }: { texto: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.actionButton, pressed && styles.actionButtonPressed]}
+    >
+      <Text style={styles.actionButtonText}>{texto}</Text>
+    </Pressable>
   );
 }
 
@@ -242,6 +313,31 @@ const styles = StyleSheet.create({
     ...type.sectionLabel,
     marginBottom: spacing.md,
   },
+  tarjeta: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderCurve: 'continuous',
+    paddingHorizontal: spacing.md,
+  },
+  conSeparador: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
+  },
+  sinJugar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+  },
+  sinJugarPressed: { opacity: 0.6 },
+  sinJugarTextos: { flex: 1 },
+  sinJugarNombre: { ...type.teamName },
+  sinJugarDetalle: {
+    ...type.caption,
+    fontFamily: fontFamily.regular,
+    color: colors.textMuted,
+  },
+  acciones: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.md },
   emptyWrapper: {
     flex: 1,
     justifyContent: 'center',

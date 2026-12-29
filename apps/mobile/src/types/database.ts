@@ -1476,7 +1476,12 @@ export type Database = {
         }[]
       }
       register_push_device: {
-        Args: { p_enabled: boolean; p_team_ids: string[]; p_token: string }
+        Args: {
+          p_enabled: boolean
+          p_player_ids?: string[]
+          p_team_ids: string[]
+          p_token: string
+        }
         Returns: undefined
       }
       search_players: {
