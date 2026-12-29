@@ -80,13 +80,24 @@ const SELECT_WITH_TEAMS = `
 
 export async function fetchGamesByDate(date: Date): Promise<Game[]> {
   const inicio = startOfDay(date);
-  const fin = new Date(addDays(inicio, 1).getTime() - 1);
+  return fetchGamesBetween(inicio, addDays(inicio, 1));
+}
 
+export async function fetchGamesByIds(ids: string[]): Promise<Game[]> {
+  if (ids.length === 0) return [];
+  const { data, error } = await supabase.from('games').select(SELECT_WITH_TEAMS).in('id', ids);
+
+  if (error) throw error;
+  return (data ?? []).map(mapGame).filter((g): g is Game => g !== null);
+}
+
+/** Partidos que empiezan entre dos momentos, el segundo sin incluir. */
+export async function fetchGamesBetween(inicio: Date, fin: Date): Promise<Game[]> {
   const { data, error } = await supabase
     .from('games')
     .select(SELECT_WITH_TEAMS)
     .gte('starts_at', inicio.toISOString())
-    .lte('starts_at', fin.toISOString())
+    .lt('starts_at', fin.toISOString())
     .order('starts_at');
 
   if (error) throw error;

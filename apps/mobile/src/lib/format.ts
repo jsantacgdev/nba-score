@@ -105,6 +105,19 @@ export function formatShortDate(date: Date): string {
 }
 
 /**
+ * "Noche del lunes 28 al martes 29 de diciembre". Recibe el día en que
+ * empieza; el mes solo se repite si cambia de un día al otro.
+ */
+export function formatNoche(dia: Date): string {
+  const a = enEspana(dia);
+  const b = enEspana(addDays(dia, 1));
+  const texto = (d: Date) => `${DIAS[d.getUTCDay()]} ${d.getUTCDate()}`;
+  const mes = (d: Date) => ` de ${MESES[d.getUTCMonth()]}`;
+  const mesDeA = a.getUTCMonth() === b.getUTCMonth() ? '' : mes(a);
+  return `Noche del ${texto(a)}${mesDeA} al ${texto(b)}${mes(b)}`;
+}
+
+/**
  * Minutos jugados. La base y ESPN dan minutos enteros: se escriben tal cual,
  * "34", sin inventar segundos. El directo de la NBA trae segundos reales y
  * entonces sale "33:12". Una tabla debe usar un único formato: pasa

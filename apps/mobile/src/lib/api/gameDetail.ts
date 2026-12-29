@@ -120,19 +120,73 @@ async function fetchEquiposTemporada(logs: GameLogRow[]): Promise<Map<string, Se
   return equipos;
 }
 
+/**
+ * Box score de uno o varios partidos de la misma temporada, cada línea con
+ * el equipo con el que jugó ese día. Los partidos sin box score no salen.
+ */
+export async function fetchBoxScores(games: Game[]): Promise<Map<string, GameBoxScoreEntry[]>> {
+  const boxScores = new Map<string, GameBoxScoreEntry[]>();
+  if (games.length === 0) return boxScores;
+
+  const { data: logs, error: logsError } = await supabase
+    .from('player_game_log')
+    .select('*')
+    .in(
+      'game_id',
+      games.map((g) => g.id),
+    );
+  if (logsError) throw logsError;
+  if (!logs || logs.length === 0) return boxScores;
+
+  // Traemos datos de los jugadores en una sola query
+  const [{ data: players, error: playersError }, equiposTemporada] = await Promise.all([
+    supabase
+      .from('players')
+      .select('id, first_name, last_name, photo_url, team_id')
+      .in(
+        'id',
+        logs.map((l) => l.player_id),
+      ),
+    fetchEquiposTemporada(logs),
+  ]);
+  if (playersError) throw playersError;
+
+  const playersMap = new Map((players ?? []).map((p) => [p.id, p]));
+  const equipoActual = new Map((players ?? []).map((p) => [p.id, p.team_id]));
+
+  for (const game of games) {
+    const suyos = logs.filter((l) => l.game_id === game.id);
+    if (suyos.length === 0) continue;
+
+    // Con quién jugó ese día, que no tiene por qué ser su equipo de ahora
+    const equipoDe = equiposDelPartido(suyos, equiposTemporada, equipoActual, {
+      homeTeamId: game.homeTeam.id,
+      awayTeamId: game.awayTeam.id,
+      scoreHome: game.scoreHome,
+      scoreAway: game.scoreAway,
+    });
+
+    // Combinamos logs con datos de jugadores
+    const entradas: GameBoxScoreEntry[] = [];
+    for (const log of suyos) {
+      const player = playersMap.get(log.player_id);
+      if (!player) continue;
+      entradas.push(mapBoxScoreEntry(log, player, equipoDe.get(log.player_id) ?? ''));
+    }
+    boxScores.set(game.id, entradas);
+  }
+
+  return boxScores;
+}
+
 export async function fetchGameDetail(gameId: string): Promise<GameDetail | null> {
   const game = await fetchGame(gameId);
   if (!game) return null;
 
   // Box score: stats de todos los jugadores en ese partido
-  const { data: logs, error: logsError } = await supabase
-    .from('player_game_log')
-    .select('*')
-    .eq('game_id', gameId);
+  const allEntries = (await fetchBoxScores([game])).get(gameId);
 
-  if (logsError) throw logsError;
-
-  if (!logs || logs.length === 0) {
+  if (!allEntries) {
     const { data: plantillas, error: plantillaError } = await supabase
       .from('players')
       .select('id, first_name, last_name, photo_url, team_id, position, jersey_number')
@@ -170,41 +224,6 @@ export async function fetchGameDetail(gameId: string): Promise<GameDetail | null
       homeLineup: mapear(game.homeTeam.id),
       awayLineup: mapear(game.awayTeam.id),
     };
-  }
-
-  // Traemos datos de los jugadores en una sola query
-  const playerIds = logs.map((l) => l.player_id);
-  const [{ data: players, error: playersError }, equiposTemporada] = await Promise.all([
-    supabase
-      .from('players')
-      .select('id, first_name, last_name, photo_url, team_id')
-      .in('id', playerIds),
-    fetchEquiposTemporada(logs),
-  ]);
-
-  if (playersError) throw playersError;
-
-  const playersMap = new Map((players ?? []).map((p) => [p.id, p]));
-
-  // Con quién jugó ese día, que no tiene por qué ser su equipo de ahora
-  const equipoDe = equiposDelPartido(
-    logs,
-    equiposTemporada,
-    new Map((players ?? []).map((p) => [p.id, p.team_id])),
-    {
-      homeTeamId: game.homeTeam.id,
-      awayTeamId: game.awayTeam.id,
-      scoreHome: game.scoreHome,
-      scoreAway: game.scoreAway,
-    },
-  );
-
-  // Combinamos logs con datos de jugadores
-  const allEntries: GameBoxScoreEntry[] = [];
-  for (const log of logs) {
-    const player = playersMap.get(log.player_id);
-    if (!player) continue;
-    allEntries.push(mapBoxScoreEntry(log, player, equipoDe.get(log.player_id) ?? ''));
   }
 
   // Separamos por equipo

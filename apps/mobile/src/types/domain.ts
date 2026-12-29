@@ -114,6 +114,30 @@ export type PlayerGameLogEntry = {
   };
 };
 
+/** La línea de un jugador en un partido, junto con el partido. */
+export type Actuacion = GameBoxScoreEntry & { partido: Game };
+
+/** Un jugador que se sigue y su último partido, si ha jugado hace poco. */
+export type FavoritePlayer = {
+  playerId: string;
+  firstName: string;
+  lastName: string;
+  photoUrl?: string;
+  ultima: Actuacion | null;
+};
+
+/** Lo que dejó una noche de partidos. */
+export type ResumenNoche = {
+  /** Día en que empezó: "2026-12-28". */
+  noche: string;
+  partidos: Game[];
+  /** Partidos de la noche que aún no han acabado. */
+  pendientes: number;
+  /** De mejor a peor valoración. */
+  actuaciones: Actuacion[];
+  masIgualado: Game | null;
+};
+
 export type GameBoxScoreEntry = {
   playerId: string;
   firstName: string;
@@ -526,6 +550,40 @@ export type StartingLineup = {
   teamAbbreviation: string;
   teamLogoUrl?: string;
   players: StartingLineupPlayer[];
+};
+
+/** Un partido de la carrera de un jugador, con lo justo para sumarla. */
+export type LineaCarrera = {
+  gameId: string;
+  date: Date;
+  season: string;
+  opponentAbbreviation?: string;
+  points: number;
+  rebounds: number;
+  assists: number;
+  steals: number;
+  blocks: number;
+  threes: number;
+};
+
+/** Partidos seguidos, hasta el último, en los que hizo lo mismo. */
+export type Racha = {
+  categoria: string;
+  partidos: number;
+  texto: string;
+  desde: Date;
+  media?: { valor: number; unidad: string };
+};
+
+/** Un número redondo o un récord personal, recién alcanzado o a tiro. */
+export type Hito = {
+  tipo: 'record' | 'alcanzado' | 'cerca';
+  texto: string;
+  detalle?: string;
+  /** Cuándo y dónde lo alcanzó. */
+  date?: Date;
+  opponentAbbreviation?: string;
+  gameId?: string;
 };
 
 export type CareerHigh = {

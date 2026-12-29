@@ -124,6 +124,7 @@ export default function RootLayout() {
             {/* Favoritos no es pestaña: con expo-router 58 una pestaña oculta
                 con href: null redirige a la primera y no se podía abrir */}
             <Stack.Screen name="favorites" options={{ title: '' }} />
+            <Stack.Screen name="resumen" options={{ title: '' }} />
             <Stack.Screen
               name="compare/[ids]"
               options={{

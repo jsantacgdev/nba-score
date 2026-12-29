@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useIsFocused } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { GameCard } from '@/components/game/GameCard';
 import { DateSelector } from '@/components/game/DateSelector';
 import { useGamesByDate } from '@/hooks/useGamesByDate';
 import { fetchMostRecentGameDate } from '@/lib/api/games';
 import { isSameDay, startOfDay } from '@/lib/format';
-import { colors, spacing, type } from '@/constants/theme';
+import { nocheDe } from '@/lib/noche';
+import { colors, fontFamily, radius, spacing, type } from '@/constants/theme';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { useRecentDays, useUpcomingDays } from '@/hooks/useRecentDays';
 import { SearchButton } from '@/components/ui/SearchButton';
@@ -107,6 +109,8 @@ export default function GamesScreen() {
               />
             )}
 
+            {finalGames[0] && <AccesoResumen noche={nocheDe(finalGames[0].startsAt)} />}
+
             {!hayPartidosHoy && proximosDias}
 
             {liveGames.length > 0 && (
@@ -154,6 +158,24 @@ export default function GamesScreen() {
   );
 }
 
+/** Los partidos salen por hora: el primero dice de qué noche son. */
+function AccesoResumen({ noche }: { noche: string }) {
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/resumen', params: { noche } })}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.resumen, pressed && styles.resumenPressed]}
+    >
+      <Ionicons name="moon" size={22} color={colors.primary} />
+      <View style={styles.resumenTextos}>
+        <Text style={styles.resumenTitulo}>Resumen de la noche</Text>
+        <Text style={styles.resumenDetalle}>Los mejores y el más igualado</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+    </Pressable>
+  );
+}
+
 function Section({
   title,
   count,
@@ -187,6 +209,24 @@ const styles = StyleSheet.create({
   },
   listContent: { padding: spacing.lg, paddingTop: spacing.sm },
   section: { marginBottom: spacing.xl },
+  resumen: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderCurve: 'continuous',
+    padding: spacing.lg,
+    marginBottom: spacing.xl,
+  },
+  resumenPressed: { backgroundColor: colors.surfaceLight },
+  resumenTextos: { flex: 1 },
+  resumenTitulo: { ...type.teamName },
+  resumenDetalle: {
+    ...type.caption,
+    fontFamily: fontFamily.regular,
+    color: colors.textMuted,
+  },
   recentDaysSection: {
     marginTop: spacing.md,
     marginBottom: spacing.xl,
