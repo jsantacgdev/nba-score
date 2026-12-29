@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { fetchCareerHighs } from '@/lib/api/careerHighs';
 import {
+  fetchLineasCarrera,
   fetchPlayerById,
   fetchPlayerCareer,
   fetchPlayerAwards,
@@ -56,6 +57,16 @@ export function usePlayerAwards(playerId: string) {
     queryKey: ['playerAwards', playerId],
     queryFn: () => fetchPlayerAwards(playerId),
     enabled: !!playerId,
+    staleTime: 1000 * 60 * 60,
+  });
+}
+
+/** Su carrera partido a partido, para las rachas y los hitos. */
+export function useLineasCarrera(playerId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['lineasCarrera', playerId],
+    queryFn: () => fetchLineasCarrera(playerId),
+    enabled: !!playerId && enabled,
     staleTime: 1000 * 60 * 60,
   });
 }

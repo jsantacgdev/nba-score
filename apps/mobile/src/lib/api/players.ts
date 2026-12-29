@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import type {
   AwardCode,
+  LineaCarrera,
   Player,
   PlayerAward,
   PlayerCareerEntry,
@@ -199,6 +200,46 @@ export async function fetchPlayerGameLog(
 
     return entry;
   });
+}
+
+/** Lo máximo que devuelve la base en una consulta. */
+const FILAS_POR_PAGINA = 1000;
+
+/** Todos los partidos que ha jugado, del más reciente al más antiguo. */
+export async function fetchLineasCarrera(playerId: string): Promise<LineaCarrera[]> {
+  const lineas: LineaCarrera[] = [];
+
+  // Los más veteranos pasan de mil partidos y no caben en una consulta
+  for (let desde = 0; ; desde += FILAS_POR_PAGINA) {
+    const { data, error } = await supabase
+      .from('player_game_log')
+      .select(
+        'game_id, game_date, season, opponent_abbreviation, minutes, seconds_played, points, rebounds, assists, steals, blocks, fg3_made',
+      )
+      .eq('player_id', playerId)
+      .order('game_date', { ascending: false })
+      .order('game_id', { ascending: false })
+      .range(desde, desde + FILAS_POR_PAGINA - 1);
+    if (error) throw error;
+
+    for (const l of data) {
+      // Convocado pero sin jugar: ni corta una racha ni suma un partido
+      if ((!l.minutes && !l.seconds_played) || !l.game_date || !l.season) continue;
+      lineas.push({
+        gameId: l.game_id,
+        date: new Date(l.game_date),
+        season: l.season,
+        opponentAbbreviation: l.opponent_abbreviation ?? undefined,
+        points: l.points ?? 0,
+        rebounds: l.rebounds ?? 0,
+        assists: l.assists ?? 0,
+        steals: l.steals ?? 0,
+        blocks: l.blocks ?? 0,
+        threes: l.fg3_made ?? 0,
+      });
+    }
+    if (data.length < FILAS_POR_PAGINA) return lineas;
+  }
 }
 
 function num(value: number | string | null): number | null {

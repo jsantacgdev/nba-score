@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   FlatList,
   Modal,
@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
+import { RachasEHitos } from '@/components/player/RachasEHitos';
 import { PlayerAvatar } from '@/components/ui/PlayerAvatar';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { Trophy, awardLabel } from '@/components/ui/Trophy';
@@ -32,6 +33,7 @@ import {
   usePlayerCareer,
   usePlayerCareerTotals,
   useCareerHighs,
+  useLineasCarrera,
   usePlayerGameLog,
   usePlayerSeasonStats,
 } from '@/hooks/usePlayerDetail';
@@ -39,6 +41,7 @@ import { getPositionName } from '@/constants/positions';
 import { estadoLesion, tituloLesion } from '@/constants/injuries';
 import { sentidoMovimiento, tipoMovimiento } from '@/constants/movements';
 import { formatDateDMY, formatDayMonth, formatMinutosFila } from '@/lib/format';
+import { hitosDe, miles, rachasActivas } from '@/lib/rachas';
 import { usePaddingInferior } from '@/hooks/useBottomInset';
 import { colors, fontFamily, fontSize, radius, spacing } from '@/constants/theme';
 import type {
@@ -87,11 +90,6 @@ function filasDePartidos(log: PlayerGameLogEntry[]): ListRow[] {
   return filas;
 }
 
-/** 1239 → "1.239" */
-function miles(n: number): string {
-  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-}
-
 function stat(value: number | null, decimals = 1): string {
   return value === null ? '—' : value.toFixed(decimals);
 }
@@ -129,6 +127,10 @@ export default function PlayerDetailScreen() {
   const { data: awards, refetch: refetchAwards } = usePlayerAwards(playerId);
   const { data: carrera } = usePlayerCareerTotals(playerId);
   const { data: maximos } = useCareerHighs(playerId);
+  const { data: lineas } = useLineasCarrera(playerId, player?.isActive === true);
+  const rachas = useMemo(() => rachasActivas(lineas ?? []), [lineas]);
+  // Sin la carrera no se sabe si faltan temporadas por sumar
+  const hitos = useMemo(() => (career ? hitosDe(lineas ?? [], career) : []), [lineas, career]);
   const { data: movimientos } = usePlayerMovements(playerId);
   const { data: equipoActual } = useTeam(player?.teamId ?? '');
   const { data: lesiones } = usePlayerInjuries(playerId);
@@ -325,6 +327,8 @@ export default function PlayerDetailScreen() {
 
             {/* Palmarés */}
             {awards && awards.length > 0 && <Palmares awards={awards} />}
+
+            <RachasEHitos rachas={rachas} hitos={hitos} />
 
             {maximos && maximos.length > 0 && (
               <View style={styles.maximosCard}>
