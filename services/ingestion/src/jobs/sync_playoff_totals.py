@@ -13,14 +13,13 @@ import time
 
 from src.clients.nba import (
     CURRENT_SEASON,
+    FIRST_SEASON,
     REQUEST_DELAY,
     get_playoff_totals,
     season_range,
 )
 from src.clients.supabase import get_supabase_client
 from src.jobs.sync_history import _fetch_all, _upsert_in_batches
-
-PRIMERA_TEMPORADA = "1984-85"
 
 
 def sync_playoff_totals(seasons: list[str]) -> None:
@@ -54,6 +53,6 @@ if __name__ == "__main__":
         temporadas = [sys.argv[sys.argv.index("--season") + 1]]
     else:
         # La actual queda fuera: sus playoffs salen de los box scores
-        temporadas = season_range(PRIMERA_TEMPORADA, CURRENT_SEASON)[:-1]
+        temporadas = season_range(FIRST_SEASON, CURRENT_SEASON)[:-1]
 
     sync_playoff_totals(temporadas)

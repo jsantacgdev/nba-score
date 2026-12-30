@@ -2,6 +2,7 @@
 import time
 
 from src.clients.nba import (
+    FIRST_SEASON,
     REQUEST_DELAY,
     VARIOS_EQUIPOS,
     build_player_photo_url,
@@ -118,7 +119,12 @@ def sync_career_history(force: bool = False) -> None:
     valid_team_ids = {row["id"] for row in teams.data}
 
     print("Cargando estado actual...")
-    roster_rows = _fetch_all(client, "player_season_teams", "player_id,season,team_id")
+    # Lo anterior es de sync_early_careers: aqui sus huecos acabarian en ceros
+    roster_rows = [
+        r
+        for r in _fetch_all(client, "player_season_teams", "player_id,season,team_id")
+        if r["season"] >= FIRST_SEASON
+    ]
     history = {
         (r["player_id"], r["season"])
         for r in _fetch_all(client, "player_season_history", "player_id,season")

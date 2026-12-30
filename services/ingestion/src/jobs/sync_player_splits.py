@@ -1,7 +1,7 @@
 
 import time
 
-from src.clients.nba import REQUEST_DELAY, get_player_career_splits
+from src.clients.nba import FIRST_SEASON, REQUEST_DELAY, get_player_career_splits
 from src.clients.supabase import get_supabase_client
 
 BATCH_SIZE = 500
@@ -53,11 +53,16 @@ def sync_player_splits(force: bool = False) -> None:
 
     known_players = {row["id"] for row in _fetch_all(client, "players", "id")}
 
-    history = _fetch_all(
-        client,
-        "player_season_history",
-        "player_id,season,primary_team_id,team_count," + ",".join(STAT_FIELDS),
-    )
+    # Lo anterior es de sync_early_careers: aqui sus huecos acabarian en ceros
+    history = [
+        row
+        for row in _fetch_all(
+            client,
+            "player_season_history",
+            "player_id,season,primary_team_id,team_count," + ",".join(STAT_FIELDS),
+        )
+        if row["season"] >= FIRST_SEASON
+    ]
     existing = _fetch_all(
         client, "player_season_teams", "player_id,season,team_id,games_played"
     )

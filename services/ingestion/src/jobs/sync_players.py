@@ -146,6 +146,7 @@ def sync_players(dry_run: bool = False) -> None:
     jugadores = _todos(
         lambda: client.table("players")
         .select("id, first_name, last_name, team_id, jersey_number, position, is_active")
+        .eq("is_archive", False)
         .order("id")
     )
     por_id = {p["id"]: p for p in jugadores}

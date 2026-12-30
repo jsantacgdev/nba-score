@@ -43,6 +43,7 @@ def sync_news(limite: int = 50) -> None:
         pagina = (
             client.table("players")
             .select("id, first_name, last_name")
+            .eq("is_archive", False)
             .order("id")
             .range(offset, offset + 999)
             .execute()

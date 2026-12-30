@@ -3,6 +3,7 @@ from nba_api.stats.endpoints import commonteamroster
 from nba_api.stats.endpoints import leaguedashplayerstats
 from nba_api.stats.endpoints import playergamelog
 from nba_api.stats.endpoints import playercareerstats
+from nba_api.stats.endpoints import playerindex
 from nba_api.stats.endpoints import leaguegamefinder
 from nba_api.stats.endpoints import leaguegamelog
 from nba_api.stats.endpoints import leagueleaders
@@ -17,6 +18,10 @@ import httpx
 from nba_api.stats.library.http import NBAStatsHTTP
 
 CURRENT_SEASON = "2026-27"
+
+# Desde aquí se carga temporada a temporada. Lo anterior va jugador a jugador
+# (sync_early_careers), porque tiene huecos que no son ceros
+FIRST_SEASON = "1984-85"
 
 REQUEST_DELAY = 1.5
 
@@ -966,6 +971,56 @@ def get_all_time_totals() -> list[dict]:
 
 # Lo que la NBA pone como equipo en la fila que suma a varios
 VARIOS_EQUIPOS = "0"
+
+
+def get_career_totals(player_id: str) -> tuple[list[dict], list[dict]]:
+    """
+    Lo que sumó un jugador en cada temporada y equipo, en liga regular y en
+    playoffs. Donde pasó por varios equipos hay además una fila con el total.
+
+    Vacío donde entonces no se apuntaba: no es lo mismo que cero.
+    """
+    tablas = playercareerstats.PlayerCareerStats(
+        player_id=int(player_id),
+        per_mode36="Totals",
+        timeout=60,
+    ).get_normalized_dict()
+
+    def filas(tabla: str) -> list[dict]:
+        return [
+            {
+                "season": str(row["SEASON_ID"]),
+                "team_id": _id(row["TEAM_ID"]),
+                "team_abbreviation": (row["TEAM_ABBREVIATION"] or "").strip(),
+                "games_played": int(row["GP"] or 0),
+                "minutes": row["MIN"],
+                **{campo: row[columna] for campo, columna in _SUMAS.items()},
+            }
+            for row in tablas[tabla]
+        ]
+
+    return filas("SeasonTotalsRegularSeason"), filas("SeasonTotalsPostSeason")
+
+
+def get_player_index() -> dict[str, dict]:
+    """La ficha de todos los que han jugado en la NBA, en una sola petición."""
+    df = playerindex.PlayerIndex(
+        season=CURRENT_SEASON, historical_nullable="1", timeout=60
+    ).get_data_frames()[0]
+
+    return {
+        _id(row["PERSON_ID"]): {
+            "first_name": _texto(row["PLAYER_FIRST_NAME"]) or "",
+            "last_name": _texto(row["PLAYER_LAST_NAME"]) or "",
+            "position": _texto(row["POSITION"]),
+            "jersey_number": _texto(row["JERSEY_NUMBER"]),
+            "height": _texto(row["HEIGHT"]),
+            "height_cm": _altura_cm(row["HEIGHT"]),
+            "weight_kg": _peso_kg(row["WEIGHT"]),
+            "college": _texto(row["COLLEGE"]),
+        }
+        for _, row in df.iterrows()
+    }
 
 
 def get_season_players(season: str) -> dict[str, dict]:

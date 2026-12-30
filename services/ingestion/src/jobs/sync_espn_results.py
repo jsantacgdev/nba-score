@@ -219,7 +219,13 @@ def _guardar_box_scores(
     else:
         print(f"\n{len(pendientes)} partidos finalizados sin detalle")
 
-    jugadores = _paginado(client, "players", "id, first_name, last_name, team_id", "id")
+    jugadores = [
+        j
+        for j in _paginado(
+            client, "players", "id, first_name, last_name, team_id, is_archive", "id"
+        )
+        if not j["is_archive"]
+    ]
     total_log = 0
     total_titulares = 0
     sin_cruzar: list[str] = []

@@ -64,6 +64,7 @@ def sync_contracts() -> None:
         pagina = (
             client.table("players")
             .select("id, first_name, last_name, team_id")
+            .eq("is_archive", False)
             .order("id")
             .range(offset, offset + 999)
             .execute()

@@ -42,6 +42,7 @@ def _cargar_jugadores(client) -> list[dict]:
         pagina = (
             client.table("players")
             .select("id, first_name, last_name, is_active, bbref_id")
+            .eq("is_archive", False)
             .order("id")
             .range(offset, offset + 999)
             .execute()
