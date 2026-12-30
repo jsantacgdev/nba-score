@@ -8,6 +8,7 @@ import type {
   PlayerCareerTotals,
   PlayerGameLogEntry,
   PlayerSeasonStats,
+  PlayoffsJugador,
   TemporadaJugador,
 } from '@/types/domain';
 import type { Database } from '@/types/database';
@@ -385,6 +386,43 @@ export async function fetchTemporadas(playerId: string): Promise<TemporadaJugado
       ? { abbreviation: t.equipo.abbreviation, logoUrl: t.equipo.logo_url ?? undefined }
       : undefined,
     teamCount: t.team_count ?? 1,
+  }));
+}
+
+/** Los playoffs que ha jugado, del más reciente al más antiguo. */
+export async function fetchPlayoffs(playerId: string): Promise<PlayoffsJugador[]> {
+  const { data, error } = await supabase
+    .from('player_playoff_totals')
+    .select('*, equipo:teams!team_id(id, name, abbreviation, logo_url)')
+    .eq('player_id', playerId)
+    .gt('games_played', 0)
+    .order('season', { ascending: false });
+  if (error) throw error;
+
+  return data.map((p) => ({
+    season: p.season,
+    team: p.equipo
+      ? {
+          id: p.equipo.id,
+          name: p.equipo.name,
+          abbreviation: p.equipo.abbreviation,
+          logoUrl: p.equipo.logo_url ?? undefined,
+        }
+      : undefined,
+    gamesPlayed: p.games_played,
+    minutes: p.minutes,
+    points: p.points,
+    rebounds: p.rebounds,
+    assists: p.assists,
+    steals: p.steals,
+    blocks: p.blocks,
+    turnovers: p.turnovers,
+    fgMade: p.fg_made,
+    fgAttempted: p.fg_attempted,
+    fg3Made: p.fg3_made,
+    fg3Attempted: p.fg3_attempted,
+    ftMade: p.ft_made,
+    ftAttempted: p.ft_attempted,
   }));
 }
 

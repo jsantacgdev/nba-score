@@ -630,6 +630,91 @@ export type Database = {
           },
         ]
       }
+      player_playoff_totals: {
+        Row: {
+          assists: number
+          blocks: number
+          fg_attempted: number
+          fg_made: number
+          fg3_attempted: number
+          fg3_made: number
+          ft_attempted: number
+          ft_made: number
+          games_played: number
+          minutes: number
+          player_id: string
+          points: number
+          rebounds: number
+          season: string
+          steals: number
+          team_id: string | null
+          turnovers: number
+          updated_at: string | null
+        }
+        Insert: {
+          assists: number
+          blocks: number
+          fg_attempted: number
+          fg_made: number
+          fg3_attempted: number
+          fg3_made: number
+          ft_attempted: number
+          ft_made: number
+          games_played: number
+          minutes: number
+          player_id: string
+          points: number
+          rebounds: number
+          season: string
+          steals: number
+          team_id?: string | null
+          turnovers: number
+          updated_at?: string | null
+        }
+        Update: {
+          assists?: number
+          blocks?: number
+          fg_attempted?: number
+          fg_made?: number
+          fg3_attempted?: number
+          fg3_made?: number
+          ft_attempted?: number
+          ft_made?: number
+          games_played?: number
+          minutes?: number
+          player_id?: string
+          points?: number
+          rebounds?: number
+          season?: string
+          steals?: number
+          team_id?: string | null
+          turnovers?: number
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_playoff_totals_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "player_playoff_totals_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "league_standings"
+            referencedColumns: ["team_id"]
+          },
+          {
+            foreignKeyName: "player_playoff_totals_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       player_salary_history: {
         Row: {
           player_id: string

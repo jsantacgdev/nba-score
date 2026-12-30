@@ -14,6 +14,10 @@ def sync_season_averages(season: str = CURRENT_SEASON) -> None:
     else:
         print(f"Las medias de {season} ya estaban al dia")
 
+    playoffs = client.rpc("refresh_playoff_totals", {"target_season": season}).execute()
+    if playoffs.data:
+        print(f"{playoffs.data} jugadores con playoffs actualizados en {season}")
+
 
 if __name__ == "__main__":
     import sys

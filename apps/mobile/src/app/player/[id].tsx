@@ -19,6 +19,7 @@ import { PlayerAvatar } from '@/components/ui/PlayerAvatar';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { Trophy, awardLabel } from '@/components/ui/Trophy';
 import { SeasonButton, SeasonPicker } from '@/components/ui/SeasonPicker';
+import { Selector } from '@/components/ui/Selector';
 import { usePlayerDraft } from '@/hooks/useDraft';
 import { usePlayerInjuries, usePlayerMovements } from '@/hooks/useMovements';
 import { useTeam } from '@/hooks/useTeamRoster';
@@ -37,11 +38,13 @@ import {
   useLineasCarrera,
   usePlayerGameLog,
   usePlayerSeasonStats,
+  usePlayoffs,
 } from '@/hooks/usePlayerDetail';
 import { getPositionName } from '@/constants/positions';
 import { estadoLesion, tituloLesion } from '@/constants/injuries';
 import { sentidoMovimiento, tipoMovimiento } from '@/constants/movements';
 import { formatDateDMY, formatDayMonth, formatMinutosFila } from '@/lib/format';
+import { filasPlayoffs, mediasPlayoffs } from '@/lib/playoffsJugador';
 import { hitosDe, miles, rachasActivas } from '@/lib/rachas';
 import { usePaddingInferior } from '@/hooks/useBottomInset';
 import { colors, fontFamily, fontSize, radius, spacing } from '@/constants/theme';
@@ -65,6 +68,13 @@ type ListRow =
   | { kind: 'movement'; movement: PlayerMovement }
   | { kind: 'injury'; injury: PlayerInjury }
   | { kind: 'contract'; contract: SalaryStint };
+
+type Fase = 'regular' | 'playoffs';
+
+const FASES: { valor: Fase; label: string }[] = [
+  { valor: 'regular', label: 'Liga regular' },
+  { valor: 'playoffs', label: 'Playoffs' },
+];
 
 const ETIQUETA_TIPO: Record<string, string> = {
   playoffs: 'Playoffs',
@@ -127,6 +137,7 @@ export default function PlayerDetailScreen() {
 
   const { data: awards, refetch: refetchAwards } = usePlayerAwards(playerId);
   const { data: carrera } = usePlayerCareerTotals(playerId);
+  const { data: playoffs, refetch: refetchPlayoffs } = usePlayoffs(playerId);
   const { data: maximos } = useCareerHighs(playerId);
   const { data: lineas } = useLineasCarrera(playerId, player?.isActive === true);
   const rachas = useMemo(() => rachasActivas(lineas ?? []), [lineas]);
@@ -146,6 +157,10 @@ export default function PlayerDetailScreen() {
   const { data: draft } = usePlayerDraft(playerId);
 
   const [mediasAbiertas, setMediasAbiertas] = useState(false);
+  // Manda a la vez en las medias y en la tabla de la carrera
+  const [fase, setFase] = useState<Fase>('regular');
+  const hayPlayoffs = !!playoffs && playoffs.length > 0;
+  const medias = fase === 'playoffs' && hayPlayoffs ? mediasPlayoffs(playoffs) : carrera;
   const [pickedSeason, setPickedSeason] = useState<string | null>(null);
   const [seasonPickerOpen, setSeasonPickerOpen] = useState(false);
 
@@ -170,6 +185,7 @@ export default function PlayerDetailScreen() {
     refetchStats();
     refetchGameLog();
     refetchCareer();
+    refetchPlayoffs();
     refetchAwards();
   };
 
@@ -181,10 +197,9 @@ export default function PlayerDetailScreen() {
   if (tab === 'games') {
     rows = filasDePartidos(gameLog ?? []);
   } else if (tab === 'career') {
-    rows =
-      career && career.length > 0
-        ? [{ kind: 'careerTable', entries: career } as ListRow]
-        : [];
+    const entries =
+      fase === 'playoffs' ? filasPlayoffs(playoffs ?? [], career ?? []) : (career ?? []);
+    rows = entries.length > 0 ? [{ kind: 'careerTable', entries }] : [];
   } else if (tab === 'movements') {
     rows = (movimientos ?? []).map((m) => ({ kind: 'movement', movement: m }) as ListRow);
   } else if (tab === 'injuries') {
@@ -364,7 +379,7 @@ export default function PlayerDetailScreen() {
                 Plegado deja a la vista lo que se mira siempre (puntos,
                 rebotes, asistencias) y guarda los minutos y los
                 porcentajes de tiro para quien los busque. */}
-            {carrera && carrera.gamesPlayed > 0 && (
+            {carrera && carrera.gamesPlayed > 0 && medias && (
               <Animated.View style={styles.careerCard} layout={LinearTransition.duration(250)}>
                 {/* La cabecera pliega y despliega; "Ver más" lo dice con
                     palabras en vez de con una flecha */}
@@ -378,19 +393,30 @@ export default function PlayerDetailScreen() {
                   <View style={styles.careerCardTitulos}>
                     <Text style={styles.seasonTitle}>Medias de su carrera</Text>
                     <Text style={styles.cardSubtitulo}>
-                      {carrera.seasons} {carrera.seasons === 1 ? 'temporada' : 'temporadas'} ·{' '}
-                      {miles(carrera.gamesPlayed)} partidos
+                      {medias.seasons} {medias.seasons === 1 ? 'temporada' : 'temporadas'} ·{' '}
+                      {miles(medias.gamesPlayed)}{' '}
+                      {medias.gamesPlayed === 1 ? 'partido' : 'partidos'}
                     </Text>
                   </View>
                   <Text style={styles.careerToggle}>{mediasAbiertas ? 'Ver menos' : 'Ver más'}</Text>
                 </Pressable>
 
+                {hayPlayoffs && (
+                  <Selector
+                    opciones={FASES}
+                    valor={fase}
+                    onCambio={setFase}
+                    fondo={colors.surfaceLight}
+                    style={styles.faseMedias}
+                  />
+                )}
+
                 <View style={styles.seasonStatsRow}>
-                  <SeasonStat label="PTS" value={carrera.points} />
-                  <SeasonStat label="REB" value={carrera.rebounds} />
-                  <SeasonStat label="AST" value={carrera.assists} />
-                  <SeasonStat label="ROB" value={carrera.steals} />
-                  <SeasonStat label="TAP" value={carrera.blocks} />
+                  <SeasonStat label="PTS" value={medias.points} />
+                  <SeasonStat label="REB" value={medias.rebounds} />
+                  <SeasonStat label="AST" value={medias.assists} />
+                  <SeasonStat label="ROB" value={medias.steals} />
+                  <SeasonStat label="TAP" value={medias.blocks} />
                 </View>
 
                 {mediasAbiertas && (
@@ -399,11 +425,11 @@ export default function PlayerDetailScreen() {
                     exiting={FadeOut.duration(150)}
                     style={styles.careerSecondRow}
                   >
-                    <SeasonStat label="MIN" value={carrera.minutes} />
-                    <SeasonStat label="TC%" value={carrera.fieldGoalPct * 100} />
-                    <SeasonStat label="T3%" value={carrera.threePointPct * 100} />
-                    <SeasonStat label="TL%" value={carrera.freeThrowPct * 100} />
-                    <SeasonStat label="PÉR" value={carrera.turnovers} />
+                    <SeasonStat label="MIN" value={medias.minutes} />
+                    <SeasonStat label="TC%" value={(medias.fieldGoalPct ?? 0) * 100} />
+                    <SeasonStat label="T3%" value={(medias.threePointPct ?? 0) * 100} />
+                    <SeasonStat label="TL%" value={(medias.freeThrowPct ?? 0) * 100} />
+                    <SeasonStat label="PÉR" value={medias.turnovers} />
                   </Animated.View>
                 )}
               </Animated.View>
@@ -488,11 +514,28 @@ export default function PlayerDetailScreen() {
               </>
             ) : tab === 'career' ? (
               <>
-                {(!career || career.length === 0) && (
+                {!career || career.length === 0 ? (
                   <EmptyState
                     icon="time-outline"
                     title="Sin histórico"
                     message="Este jugador no tiene temporadas registradas todavía."
+                    compact
+                  />
+                ) : (
+                  playoffs && (
+                    <Selector
+                      opciones={FASES}
+                      valor={fase}
+                      onCambio={setFase}
+                      style={styles.faseCarrera}
+                    />
+                  )
+                )}
+                {fase === 'playoffs' && playoffs?.length === 0 && (
+                  <EmptyState
+                    icon="trophy-outline"
+                    title="Sin playoffs"
+                    message="No ha jugado ningún partido de playoffs. El play-in no cuenta."
                     compact
                   />
                 )}
@@ -1743,6 +1786,8 @@ const styles = StyleSheet.create({
   careerCardPressed: {
     opacity: 0.7,
   },
+  faseMedias: { marginBottom: spacing.lg },
+  faseCarrera: { marginBottom: spacing.md },
   careerSecondRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

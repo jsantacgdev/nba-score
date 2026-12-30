@@ -854,6 +854,63 @@ def get_season_history_stats(season: str) -> list[dict]:
 
     return results
 
+# Campo nuestro -> columna de la NBA
+_SUMAS = {
+    "points": "PTS",
+    "rebounds": "REB",
+    "assists": "AST",
+    "steals": "STL",
+    "blocks": "BLK",
+    "turnovers": "TOV",
+    "fg_made": "FGM",
+    "fg_attempted": "FGA",
+    "fg3_made": "FG3M",
+    "fg3_attempted": "FG3A",
+    "ft_made": "FTM",
+    "ft_attempted": "FTA",
+}
+
+
+def get_playoff_totals(season: str) -> list[dict]:
+    """
+    Lo que sumó cada jugador en los playoffs de una temporada.
+
+    Las estadísticas de liga llegan hasta 1996-97. Las de antes se suman
+    partido a partido, con los minutos ya redondeados en cada uno.
+    """
+    if season >= "1996-97":
+        df = leaguedashplayerstats.LeagueDashPlayerStats(
+            season=season,
+            season_type_all_star="Playoffs",
+            per_mode_detailed="Totals",
+            timeout=60,
+        ).get_data_frames()[0]
+    else:
+        partidos = leaguegamelog.LeagueGameLog(
+            season=season,
+            season_type_all_star="Playoffs",
+            player_or_team_abbreviation="P",
+            timeout=60,
+        ).get_data_frames()[0]
+        df = partidos.groupby(["PLAYER_ID", "TEAM_ID"], as_index=False).agg(
+            GP=("GAME_ID", "count"),
+            MIN=("MIN", "sum"),
+            **{columna: (columna, "sum") for columna in _SUMAS.values()},
+        )
+
+    return [
+        {
+            "player_id": _id(row["PLAYER_ID"]),
+            "season": season,
+            "team_id": _id(row["TEAM_ID"]),
+            "games_played": _whole(row, "GP"),
+            "minutes": _num(row, "MIN"),
+            **{campo: _whole(row, columna) for campo, columna in _SUMAS.items()},
+        }
+        for _, row in df.iterrows()
+    ]
+
+
 def get_player_career_splits(player_id: str) -> list[dict]:
     try:
         career = playercareerstats.PlayerCareerStats(

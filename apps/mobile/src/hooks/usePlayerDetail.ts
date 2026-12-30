@@ -8,6 +8,7 @@ import {
   fetchPlayerCareerTotals,
   fetchPlayerGameLog,
   fetchPlayerSeasonStats,
+  fetchPlayoffs,
   fetchTemporadas,
 } from '@/lib/api/players';
 
@@ -58,6 +59,15 @@ export function useTemporadas(playerId: string) {
   return useQuery({
     queryKey: ['temporadas', playerId],
     queryFn: () => fetchTemporadas(playerId),
+    enabled: !!playerId,
+    staleTime: 1000 * 60 * 60,
+  });
+}
+
+export function usePlayoffs(playerId: string) {
+  return useQuery({
+    queryKey: ['playoffsJugador', playerId],
+    queryFn: () => fetchPlayoffs(playerId),
     enabled: !!playerId,
     staleTime: 1000 * 60 * 60,
   });

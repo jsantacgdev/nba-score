@@ -95,6 +95,26 @@ export type TemporadaJugador = {
   teamCount: number;
 };
 
+/** Lo que sumó un jugador en unos playoffs: totales, no medias. */
+export type PlayoffsJugador = {
+  season: string;
+  team?: { id: string; name: string; abbreviation: string; logoUrl?: string };
+  gamesPlayed: number;
+  minutes: number;
+  points: number;
+  rebounds: number;
+  assists: number;
+  steals: number;
+  blocks: number;
+  turnovers: number;
+  fgMade: number;
+  fgAttempted: number;
+  fg3Made: number;
+  fg3Attempted: number;
+  ftMade: number;
+  ftAttempted: number;
+};
+
 export type PlayerGameLogEntry = {
   playerId: string;
   gameId: string;
