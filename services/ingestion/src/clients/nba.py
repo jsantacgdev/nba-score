@@ -964,7 +964,53 @@ def get_all_time_totals() -> list[dict]:
     return filas
 
 
+# Lo que la NBA pone como equipo en la fila que suma a varios
+VARIOS_EQUIPOS = "0"
+
+
+def get_season_players(season: str) -> dict[str, dict]:
+    """
+    Quién jugó en liga regular en una temporada, y con qué equipo acabó.
+
+    Sirve para las anteriores a 1996-97, que no están en las estadísticas de
+    liga. No sale de las plantillas porque ahí faltan muchos de los que
+    cambiaron de equipo. Se juntan dos listas de la NBA porque a cada una se
+    le escapa alguno que está en la otra.
+    """
+    lideres = leagueleaders.LeagueLeaders(
+        season=season,
+        season_type_all_star="Regular Season",
+        per_mode48="Totals",
+        stat_category_abbreviation="PTS",
+        timeout=60,
+    ).get_data_frames()[0]
+    time.sleep(REQUEST_DELAY)
+    partidos = leaguegamelog.LeagueGameLog(
+        season=season,
+        season_type_all_star="Regular Season",
+        player_or_team_abbreviation="P",
+        timeout=60,
+    ).get_data_frames()[0]
+
+    jugadores: dict[str, dict] = {}
+    for _, row in lideres.iterrows():
+        jugadores[_id(row["PLAYER_ID"])] = {
+            "player_name": str(row["PLAYER"]).strip(),
+            "last_team_id": _id(row["TEAM_ID"]),
+        }
+    for _, row in partidos.sort_values("GAME_DATE").iterrows():
+        jugadores[_id(row["PLAYER_ID"])] = {
+            "player_name": str(row["PLAYER_NAME"]).strip(),
+            "last_team_id": _id(row["TEAM_ID"]),
+        }
+    return jugadores
+
+
 def get_player_career_splits(player_id: str) -> list[dict]:
+    """
+    Las medias de un jugador por temporada y equipo. Si pasó por varios, hay
+    además una fila con el total y VARIOS_EQUIPOS como equipo.
+    """
     try:
         career = playercareerstats.PlayerCareerStats(
             player_id=int(player_id),
@@ -978,9 +1024,6 @@ def get_player_career_splits(player_id: str) -> list[dict]:
     splits = []
     for _, row in df.iterrows():
         team_id = _id(row["TEAM_ID"])
-        if team_id == "0":  # fila TOT
-            continue
-
         splits.append(
             {
                 "player_id": str(player_id),
