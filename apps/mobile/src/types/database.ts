@@ -633,62 +633,65 @@ export type Database = {
       player_playoff_totals: {
         Row: {
           assists: number
-          blocks: number
+          blocks: number | null
           fg_attempted: number
           fg_made: number
-          fg3_attempted: number
-          fg3_made: number
+          fg3_attempted: number | null
+          fg3_made: number | null
+          former_team: string | null
           ft_attempted: number
           ft_made: number
           games_played: number
-          minutes: number
+          minutes: number | null
           player_id: string
           points: number
-          rebounds: number
+          rebounds: number | null
           season: string
-          steals: number
+          steals: number | null
           team_id: string | null
-          turnovers: number
+          turnovers: number | null
           updated_at: string | null
         }
         Insert: {
           assists: number
-          blocks: number
+          blocks?: number | null
           fg_attempted: number
           fg_made: number
-          fg3_attempted: number
-          fg3_made: number
+          fg3_attempted?: number | null
+          fg3_made?: number | null
+          former_team?: string | null
           ft_attempted: number
           ft_made: number
           games_played: number
-          minutes: number
+          minutes?: number | null
           player_id: string
           points: number
-          rebounds: number
+          rebounds?: number | null
           season: string
-          steals: number
+          steals?: number | null
           team_id?: string | null
-          turnovers: number
+          turnovers?: number | null
           updated_at?: string | null
         }
         Update: {
           assists?: number
-          blocks?: number
+          blocks?: number | null
           fg_attempted?: number
           fg_made?: number
-          fg3_attempted?: number
-          fg3_made?: number
+          fg3_attempted?: number | null
+          fg3_made?: number | null
+          former_team?: string | null
           ft_attempted?: number
           ft_made?: number
           games_played?: number
-          minutes?: number
+          minutes?: number | null
           player_id?: string
           points?: number
-          rebounds?: number
+          rebounds?: number | null
           season?: string
-          steals?: number
+          steals?: number | null
           team_id?: string | null
-          turnovers?: number
+          turnovers?: number | null
           updated_at?: string | null
         }
         Relationships: [
@@ -769,6 +772,7 @@ export type Database = {
           assists: number | null
           blocks: number | null
           field_goal_pct: number | null
+          former_team: string | null
           free_throw_pct: number | null
           games_played: number | null
           minutes: number | null
@@ -788,6 +792,7 @@ export type Database = {
           assists?: number | null
           blocks?: number | null
           field_goal_pct?: number | null
+          former_team?: string | null
           free_throw_pct?: number | null
           games_played?: number | null
           minutes?: number | null
@@ -807,6 +812,7 @@ export type Database = {
           assists?: number | null
           blocks?: number | null
           field_goal_pct?: number | null
+          former_team?: string | null
           free_throw_pct?: number | null
           games_played?: number | null
           minutes?: number | null
@@ -1047,6 +1053,7 @@ export type Database = {
           height_cm: number | null
           id: string
           is_active: boolean | null
+          is_archive: boolean
           jersey_number: string | null
           last_name: string
           photo_url: string | null
@@ -1066,6 +1073,7 @@ export type Database = {
           height_cm?: number | null
           id: string
           is_active?: boolean | null
+          is_archive?: boolean
           jersey_number?: string | null
           last_name: string
           photo_url?: string | null
@@ -1085,6 +1093,7 @@ export type Database = {
           height_cm?: number | null
           id?: string
           is_active?: boolean | null
+          is_archive?: boolean
           jersey_number?: string | null
           last_name?: string
           photo_url?: string | null
@@ -1670,6 +1679,12 @@ export type Database = {
           champion_name: string
           champion_team_id: string
           games_count: number
+          season: string
+        }[]
+      }
+      stats_seasons: {
+        Args: never
+        Returns: {
           season: string
         }[]
       }

@@ -647,6 +647,11 @@ function FilaSalario({ jugador, nomina }: { jugador: TeamSalaryPlayer; nomina: n
   );
 }
 
+/** Un guion donde la NBA aún no apuntaba el dato: los rebotes, hasta 1950-51. */
+function cifra(valor: number | null): string {
+  return valor === null ? '—' : valor.toFixed(1);
+}
+
 function RosterRow({
   entry,
   season,
@@ -678,7 +683,7 @@ function RosterRow({
       accessibilityRole="button"
       accessibilityLabel={
         hasStats
-          ? `${nombre}: ${(entry.points ?? 0).toFixed(1)} puntos, ${(entry.rebounds ?? 0).toFixed(1)} rebotes, ${(entry.assists ?? 0).toFixed(1)} asistencias`
+          ? `${nombre}: ${cifra(entry.points)} puntos, ${entry.rebounds === null ? 'rebotes sin apuntar' : `${cifra(entry.rebounds)} rebotes`}, ${cifra(entry.assists)} asistencias`
           : nombre
       }
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
@@ -712,10 +717,10 @@ function RosterRow({
       {hasStats ? (
         <>
           <Text style={[styles.cifra, styles.cifraPuntos, styles.colCifra]}>
-            {(entry.points ?? 0).toFixed(1)}
+            {cifra(entry.points)}
           </Text>
-          <Text style={[styles.cifra, styles.colCifra]}>{(entry.rebounds ?? 0).toFixed(1)}</Text>
-          <Text style={[styles.cifra, styles.colCifra]}>{(entry.assists ?? 0).toFixed(1)}</Text>
+          <Text style={[styles.cifra, styles.colCifra]}>{cifra(entry.rebounds)}</Text>
+          <Text style={[styles.cifra, styles.colCifra]}>{cifra(entry.assists)}</Text>
         </>
       ) : (
         <Text style={styles.sinJugar}>Sin jugar</Text>

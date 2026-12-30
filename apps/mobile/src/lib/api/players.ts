@@ -244,6 +244,7 @@ export async function fetchLineasCarrera(playerId: string): Promise<LineaCarrera
   }
 }
 
+/** Deja el hueco como está: lo que no se apuntaba no es un cero. */
 function num(value: number | string | null): number | null {
   return value === null || value === undefined ? null : Number(value);
 }
@@ -372,19 +373,21 @@ export async function fetchTemporadas(playerId: string): Promise<TemporadaJugado
   return data.map((t) => ({
     season: t.season,
     gamesPlayed: t.games_played ?? 0,
-    minutes: t.minutes ?? 0,
+    minutes: t.minutes,
     points: t.points ?? 0,
-    rebounds: t.rebounds ?? 0,
+    rebounds: t.rebounds,
     assists: t.assists ?? 0,
-    steals: t.steals ?? 0,
-    blocks: t.blocks ?? 0,
-    turnovers: t.turnovers ?? 0,
+    steals: t.steals,
+    blocks: t.blocks,
+    turnovers: t.turnovers,
     fieldGoalPct: t.field_goal_pct ?? 0,
-    threePointPct: t.three_point_pct ?? 0,
+    threePointPct: t.three_point_pct,
     freeThrowPct: t.free_throw_pct ?? 0,
     team: t.equipo
       ? { abbreviation: t.equipo.abbreviation, logoUrl: t.equipo.logo_url ?? undefined }
-      : undefined,
+      : t.former_team
+        ? { abbreviation: t.former_team }
+        : undefined,
     teamCount: t.team_count ?? 1,
   }));
 }
@@ -408,7 +411,9 @@ export async function fetchPlayoffs(playerId: string): Promise<PlayoffsJugador[]
           abbreviation: p.equipo.abbreviation,
           logoUrl: p.equipo.logo_url ?? undefined,
         }
-      : undefined,
+      : p.former_team
+        ? { id: '', name: p.former_team, abbreviation: p.former_team }
+        : undefined,
     gamesPlayed: p.games_played,
     minutes: p.minutes,
     points: p.points,
@@ -442,15 +447,15 @@ export async function fetchPlayerCareerTotals(
     playerId,
     seasons: row.seasons ?? 0,
     gamesPlayed: row.games_played ?? 0,
-    minutes: Number(row.minutes ?? 0),
+    minutes: num(row.minutes),
     points: Number(row.points ?? 0),
-    rebounds: Number(row.rebounds ?? 0),
+    rebounds: num(row.rebounds),
     assists: Number(row.assists ?? 0),
-    steals: Number(row.steals ?? 0),
-    blocks: Number(row.blocks ?? 0),
-    turnovers: Number(row.turnovers ?? 0),
+    steals: num(row.steals),
+    blocks: num(row.blocks),
+    turnovers: num(row.turnovers),
     fieldGoalPct: Number(row.field_goal_pct ?? 0),
-    threePointPct: Number(row.three_point_pct ?? 0),
+    threePointPct: num(row.three_point_pct),
     freeThrowPct: Number(row.free_throw_pct ?? 0),
     championships: row.championships ?? 0,
     firstSeason: row.first_season ?? '',

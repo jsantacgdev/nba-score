@@ -26,6 +26,12 @@ type Fila = {
 type Seccion = { title: string; note?: string; data: Fila[] };
 
 /**
+ * La última temporada en la que llegó gente de otra liga: la ABA cerró en
+ * 1976. La NBA no da lo que jugaron allí, así que parecen rookies.
+ */
+const ULTIMA_CON_OTRA_LIGA = '1976-77';
+
+/**
  * Los rookies de la temporada con sus medias y cómo va la carrera por el
  * Rookie del Año. En la temporada en curso, el orden lo marcan las cuotas;
  * en una ya cerrada, encabeza el ganador.
@@ -71,6 +77,10 @@ export function RookiesView({ season, esActual }: { season?: string; esActual: b
     esActual ? cuotas.data : null,
     esActual && !!cuotas.error,
   );
+  const ultima = secciones.at(-1);
+  if (ultima && season && season <= ULTIMA_CON_OTRA_LIGA) {
+    ultima.note = 'Puede incluir a quien ya había jugado en otra liga, como la ABA.';
+  }
 
   return (
     <SectionList
@@ -179,7 +189,10 @@ function RookieRow({ fila, season, primero }: { fila: Fila; season?: string; pri
     fila.ganador ? 'Rookie del Año' : '',
     odds ? `${porcentaje(odds.probability)} de opciones, cuota ${odds.odds}` : '',
     rookie
-      ? MEDIAS.map((m) => `${rookie[m.campo].toFixed(1)} ${m.voz}`).join(', ')
+      ? MEDIAS.flatMap((m) => {
+          const media = rookie[m.campo];
+          return media === null ? [] : [`${media.toFixed(1)} ${m.voz}`];
+        }).join(', ')
       : 'aún no ha debutado',
   ]
     .filter(Boolean)
@@ -242,7 +255,7 @@ function RookieRow({ fila, season, primero }: { fila: Fila; season?: string; pri
         <View style={styles.medias}>
           {MEDIAS.map((m) => (
             <View key={m.campo} style={styles.media}>
-              <Text style={styles.mediaValor}>{rookie[m.campo].toFixed(1)}</Text>
+              <Text style={styles.mediaValor}>{rookie[m.campo]?.toFixed(1) ?? '—'}</Text>
               <Text style={styles.mediaEtiqueta}>{m.etiqueta}</Text>
             </View>
           ))}

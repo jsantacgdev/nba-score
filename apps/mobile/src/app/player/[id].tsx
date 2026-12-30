@@ -105,6 +105,10 @@ function stat(value: number | null, decimals = 1): string {
   return value === null ? '—' : value.toFixed(decimals);
 }
 
+function porCien(value: number | null): number | null {
+  return value === null ? null : value * 100;
+}
+
 function pct(value: number | null): string {
   return value === null ? '—' : (value * 100).toFixed(1);
 }
@@ -426,9 +430,9 @@ export default function PlayerDetailScreen() {
                     style={styles.careerSecondRow}
                   >
                     <SeasonStat label="MIN" value={medias.minutes} />
-                    <SeasonStat label="TC%" value={(medias.fieldGoalPct ?? 0) * 100} />
-                    <SeasonStat label="T3%" value={(medias.threePointPct ?? 0) * 100} />
-                    <SeasonStat label="TL%" value={(medias.freeThrowPct ?? 0) * 100} />
+                    <SeasonStat label="TC%" value={porCien(medias.fieldGoalPct)} />
+                    <SeasonStat label="T3%" value={porCien(medias.threePointPct)} />
+                    <SeasonStat label="TL%" value={porCien(medias.freeThrowPct)} />
                     <SeasonStat label="PÉR" value={medias.turnovers} />
                   </Animated.View>
                 )}
@@ -578,7 +582,17 @@ export default function PlayerDetailScreen() {
         renderItem={({ item }) => {
           if (item.kind === 'section') return <SeccionPartidos label={item.label} />;
           if (item.kind === 'game') return <GameLogRow entry={item.game} equipos={equiposEnTemporada} />;
-          if (item.kind === 'careerTable') return <CareerTable entries={item.entries} />;
+          if (item.kind === 'careerTable') {
+            return (
+              <>
+                <CareerTable entries={item.entries} />
+                {/* Las pérdidas son de lo último que se empezó a apuntar */}
+                {item.entries.some((e) => e.turnovers === null) && (
+                  <Text style={styles.notaHuecos}>El guion es lo que la NBA aún no apuntaba.</Text>
+                )}
+              </>
+            );
+          }
           if (item.kind === 'movement') return <MovementRow entry={item.movement} />;
           if (item.kind === 'injury') return <InjuryRow entry={item.injury} />;
           return (
@@ -943,6 +957,8 @@ function CareerTable({ entries }: { entries: PlayerCareerEntry[] }) {
           <Pressable
             key={`${entry.season}-${entry.teamId}`}
             onPress={() => irAlEquipo(entry.teamId)}
+            // Un equipo que ya no existe no tiene página
+            disabled={!entry.teamId}
             style={({ pressed }) => [styles.careerRow, pressed && styles.careerRowPressed]}
           >
             <Text style={[styles.careerSeason, styles.colSeason]}>{entry.season}</Text>
@@ -980,6 +996,7 @@ function CareerTable({ entries }: { entries: PlayerCareerEntry[] }) {
             <Pressable
               key={`${entry.season}-${entry.teamId}`}
               onPress={() => irAlEquipo(entry.teamId)}
+              disabled={!entry.teamId}
               style={({ pressed }) => [styles.careerRow, pressed && styles.careerRowPressed]}
             >
               {COLUMNAS_CARRERA.map((c) => (
@@ -998,10 +1015,10 @@ function CareerTable({ entries }: { entries: PlayerCareerEntry[] }) {
   );
 }
 
-function SeasonStat({ label, value }: { label: string; value: number }) {
+function SeasonStat({ label, value }: { label: string; value: number | null }) {
   return (
     <View style={styles.seasonStat}>
-      <Text style={styles.seasonStatValue}>{value.toFixed(1)}</Text>
+      <Text style={styles.seasonStatValue}>{stat(value)}</Text>
       <Text style={styles.seasonStatLabel}>{label}</Text>
     </View>
   );
@@ -1946,6 +1963,12 @@ const styles = StyleSheet.create({
 
   careerTable: {
     flexDirection: 'row',
+  },
+  notaHuecos: {
+    marginTop: spacing.md,
+    color: colors.textMuted,
+    fontSize: fontSize.xs,
+    fontFamily: fontFamily.regular,
   },
   careerFijo: {
     borderRightWidth: 1,

@@ -15,8 +15,7 @@ import { Selector } from '@/components/ui/Selector';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { useStandingsSeasons } from '@/hooks/useStandings';
-import { useLatestStatsSeason, useSeasonLeaders } from '@/hooks/useLeaders';
+import { useLatestStatsSeason, useSeasonLeaders, useStatsSeasons } from '@/hooks/useLeaders';
 import { HistoricoView } from '@/components/leaders/HistoricoView';
 import { LeaderRow } from '@/components/leaders/LeaderRow';
 import { RookiesView } from '@/components/leaders/RookiesView';
@@ -59,9 +58,9 @@ export default function LeadersScreen() {
   const [pickedSeason, setPickedSeason] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
 
-  const { data: seasons } = useStandingsSeasons();
+  const { data: seasons } = useStatsSeasons();
   const { data: ultimaConDatos } = useLatestStatsSeason();
-  const season = pickedSeason ?? ultimaConDatos ?? seasons?.[0]?.season;
+  const season = pickedSeason ?? ultimaConDatos ?? seasons?.[0];
 
   const historico = periodo === 'historico';
   // Los rookies son de una temporada: en el histórico se pasa a puntos, y al
@@ -69,6 +68,8 @@ export default function LeadersScreen() {
   const verRookies = campo === 'rookies' && !historico;
   const stat: LeaderStat = campo === 'rookies' ? 'points' : campo;
   const elegido: Campo = verRookies ? 'rookies' : stat;
+  const sinContar = !!season && season < DESDE[stat];
+  const etiqueta = CAMPOS.find((c) => c.stat === stat)?.label ?? '';
   const {
     data: leaders,
     isLoading,
@@ -142,8 +143,12 @@ export default function LeadersScreen() {
           {!isLoading && !error && (leaders ?? []).length === 0 && (
             <EmptyState
               icon="stats-chart-outline"
-              title="Sin datos"
-              message="No hay medias registradas para esta temporada."
+              title={sinContar ? 'Todavía no se contaban' : 'Sin datos'}
+              message={
+                sinContar
+                  ? `La NBA empezó a apuntar los ${etiqueta.toLowerCase()} en ${DESDE[stat]}.`
+                  : 'No hay medias registradas para esta temporada.'
+              }
               compact
             />
           )}
@@ -164,7 +169,7 @@ export default function LeadersScreen() {
               <LeaderRow
                 entry={item}
                 stat={stat}
-                valor={item[stat].toFixed(1)}
+                valor={(item[stat] ?? 0).toFixed(1)}
                 primero={index === 0}
               />
             )}
@@ -175,7 +180,7 @@ export default function LeadersScreen() {
       <SeasonPicker
         visible={pickerOpen}
         title="Temporada"
-        seasons={(seasons ?? []).map((s) => ({ season: s.season }))}
+        seasons={(seasons ?? []).map((s) => ({ season: s }))}
         selected={season}
         onSelect={(s) => {
           setPickedSeason(s);

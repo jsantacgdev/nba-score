@@ -1,5 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { fetchAllTimeLeaders, fetchLatestStatsSeason, fetchSeasonLeaders } from '@/lib/api/leaders';
+import {
+  fetchAllTimeLeaders,
+  fetchLatestStatsSeason,
+  fetchSeasonLeaders,
+  fetchStatsSeasons,
+} from '@/lib/api/leaders';
 import type { LeaderStat } from '@/types/domain';
 
 export function useSeasonLeaders(season: string | undefined, stat: LeaderStat, activo = true) {
@@ -15,6 +20,14 @@ export function useAllTimeLeaders(stat: LeaderStat) {
   return useQuery({
     queryKey: ['allTimeLeaders', stat],
     queryFn: () => fetchAllTimeLeaders(stat),
+    staleTime: 1000 * 60 * 60,
+  });
+}
+
+export function useStatsSeasons() {
+  return useQuery({
+    queryKey: ['statsSeasons'],
+    queryFn: fetchStatsSeasons,
     staleTime: 1000 * 60 * 60,
   });
 }

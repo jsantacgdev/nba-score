@@ -34,7 +34,7 @@ type Props = {
   /** La cifra por la que se ordena, ya escrita como se muestra. */
   valor: string;
   primero: boolean;
-  /** Las leyendas anteriores a 1984 no tienen ficha que abrir. */
+  /** Sin ficha no hay nada que abrir. */
   conFicha?: boolean;
 };
 

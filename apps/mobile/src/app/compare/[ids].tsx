@@ -24,7 +24,14 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { usePaddingInferior } from '@/hooks/useBottomInset';
 
-type Fila = { label: string; v1: number; v2: number; decimals?: number; suffix?: string };
+/** En null lo que la NBA no apuntaba entonces: sale un guion. */
+type Fila = {
+  label: string;
+  v1: number | null;
+  v2: number | null;
+  decimals?: number;
+  suffix?: string;
+};
 
 type Modo = 'carrera' | 'temporada' | 'prime';
 
@@ -60,10 +67,10 @@ function filasPorPartido(a: Medias, b: Medias): Fila[] {
 }
 
 function filasDeTiro(a: Medias, b: Medias): Fila[] {
-  const fila = (label: string, v1: number, v2: number): Fila => ({
+  const fila = (label: string, v1: number | null, v2: number | null): Fila => ({
     label,
-    v1: v1 * 100,
-    v2: v2 * 100,
+    v1: v1 === null ? null : v1 * 100,
+    v2: v2 === null ? null : v2 * 100,
     decimals: 1,
     suffix: '%',
   });
@@ -73,6 +80,10 @@ function filasDeTiro(a: Medias, b: Medias): Fila[] {
     fila('Tiros libres', a.freeThrowPct, b.freeThrowPct),
   ];
 }
+
+const hayHuecos = (...filas: Fila[]) => filas.some((f) => f.v1 === null || f.v2 === null);
+
+const NOTA_HUECOS = ' El guion es lo que la NBA aún no apuntaba.';
 
 export default function CompareScreen() {
   const paddingInferior = usePaddingInferior();
@@ -148,6 +159,7 @@ export default function CompareScreen() {
           <Text style={styles.nota}>
             Carreras de {s1.firstSeason} a {s1.lastSeason} y de {s2.firstSeason} a {s2.lastSeason}.
             Solo cuentan las temporadas cargadas en la base de datos.
+            {hayHuecos(...filasPorPartido(s1, s2), ...filasDeTiro(s1, s2)) && NOTA_HUECOS}
           </Text>
         </>
       ) : (
@@ -191,6 +203,7 @@ export default function CompareScreen() {
           {modo === 'temporada'
             ? 'Solo cuenta la liga regular.'
             : 'Prime es la temporada regular en la que más rindió por partido, de las que jugó al menos la mitad. Toca la temporada de cada uno para poner otra.'}
+          {hayHuecos(...filasPorPartido(a, b), ...filasDeTiro(a, b)) && NOTA_HUECOS}
         </Text>
       </>
     );
@@ -379,29 +392,31 @@ function Bloque({ titulo, filas }: { titulo: string; filas: Fila[] }) {
 }
 
 function StatComparison({ label, v1, v2, decimals = 0, suffix = '' }: Fila) {
-  const better1 = v1 > v2;
-  const better2 = v2 > v1;
+  // Si falta uno de los dos no hay mejor ni peor
+  const comparables = v1 !== null && v2 !== null;
+  const better1 = comparables && v1 > v2;
+  const better2 = comparables && v2 > v1;
+  const texto = (v: number | null) => (v === null ? '—' : `${v.toFixed(decimals)}${suffix}`);
 
   // Barras relativas al mayor de los dos
-  const max = Math.max(v1, v2);
-  const pct1 = max > 0 ? (v1 / max) * 100 : 0;
-  const pct2 = max > 0 ? (v2 / max) * 100 : 0;
+  const max = Math.max(v1 ?? 0, v2 ?? 0);
+  const ancho = (v: number | null) => (comparables && max > 0 ? ((v ?? 0) / max) * 100 : 0);
+  const pct1 = ancho(v1);
+  const pct2 = ancho(v2);
 
   return (
     <View
       style={styles.statRow}
       accessible
-      accessibilityLabel={`${label}: ${v1.toFixed(decimals)}${suffix} frente a ${v2.toFixed(decimals)}${suffix}`}
+      accessibilityLabel={`${label}: ${v1 === null ? 'sin dato' : texto(v1)} frente a ${v2 === null ? 'sin dato' : texto(v2)}`}
     >
       <View style={styles.statValuesRow}>
         <Text style={[styles.statValue, styles.statValueLeft, better1 && styles.statValueBest]}>
-          {v1.toFixed(decimals)}
-          {suffix}
+          {texto(v1)}
         </Text>
         <Text style={styles.statLabel}>{label}</Text>
         <Text style={[styles.statValue, styles.statValueRight, better2 && styles.statValueBest]}>
-          {v2.toFixed(decimals)}
-          {suffix}
+          {texto(v2)}
         </Text>
       </View>
 

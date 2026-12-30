@@ -3,32 +3,39 @@ import type { PlayerCareerEntry, PlayoffsJugador } from '@/types/domain';
 export type MediasPlayoffs = {
   seasons: number;
   gamesPlayed: number;
-  minutes: number;
-  points: number;
-  rebounds: number;
-  assists: number;
-  steals: number;
-  blocks: number;
-  turnovers: number;
+  /** null lo que la NBA no apuntaba en ninguno de esos playoffs. */
+  minutes: number | null;
+  points: number | null;
+  rebounds: number | null;
+  assists: number | null;
+  steals: number | null;
+  blocks: number | null;
+  turnovers: number | null;
   /** null si no intentó ningún tiro de esos. */
   fieldGoalPct: number | null;
   threePointPct: number | null;
   freeThrowPct: number | null;
 };
 
-/** Medias por partido de unos cuantos playoffs juntos, o de uno solo. */
+type Dato = (p: PlayoffsJugador) => number | null;
+
+/**
+ * Medias por partido de unos cuantos playoffs juntos, o de uno solo. Cada una
+ * divide entre los partidos en los que ese dato se apuntaba: los tapones de
+ * Kareem empiezan en 1973-74, su cuarta temporada con playoffs.
+ */
 export function mediasPlayoffs(lista: PlayoffsJugador[]): MediasPlayoffs {
-  const suma = (de: (p: PlayoffsJugador) => number) => lista.reduce((n, p) => n + de(p), 0);
-  const partidos = suma((p) => p.gamesPlayed);
-  const media = (de: (p: PlayoffsJugador) => number) => (partidos > 0 ? suma(de) / partidos : 0);
-  const acierto = (
-    dentro: (p: PlayoffsJugador) => number,
-    intentados: (p: PlayoffsJugador) => number,
-  ) => (suma(intentados) > 0 ? suma(dentro) / suma(intentados) : null);
+  const suma = (de: Dato) => lista.reduce((n, p) => n + (de(p) ?? 0), 0);
+  const media = (de: Dato) => {
+    const partidos = suma((p) => (de(p) === null ? 0 : p.gamesPlayed));
+    return partidos > 0 ? suma(de) / partidos : null;
+  };
+  const acierto = (dentro: Dato, intentados: Dato) =>
+    suma(intentados) > 0 ? suma(dentro) / suma(intentados) : null;
 
   return {
     seasons: lista.length,
-    gamesPlayed: partidos,
+    gamesPlayed: suma((p) => p.gamesPlayed),
     minutes: media((p) => p.minutes),
     points: media((p) => p.points),
     rebounds: media((p) => p.rebounds),

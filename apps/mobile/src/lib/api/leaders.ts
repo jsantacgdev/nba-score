@@ -13,6 +13,14 @@ export async function fetchLatestStatsSeason(): Promise<string | null> {
   return data?.season ?? null;
 }
 
+/** Las temporadas con medias, de la más reciente a la más antigua. */
+export async function fetchStatsSeasons(): Promise<string[]> {
+  const { data, error } = await supabase.rpc('stats_seasons');
+
+  if (error) throw error;
+  return (data ?? []).map((row) => row.season);
+}
+
 /**
  * Para entrar en la clasificación hay que haber jugado al menos este
  * porcentaje de los partidos del que más ha jugado esa temporada. Así una
@@ -42,12 +50,12 @@ export async function fetchSeasonPlayers(season: string, stat: LeaderStat): Prom
     teamAbbreviation: row.team_abbreviation ?? undefined,
     teamLogoUrl: row.team_logo_url ?? undefined,
     gamesPlayed: row.games_played ?? 0,
-    minutes: Number(row.minutes ?? 0),
-    points: Number(row.points ?? 0),
-    rebounds: Number(row.rebounds ?? 0),
-    assists: Number(row.assists ?? 0),
-    steals: Number(row.steals ?? 0),
-    blocks: Number(row.blocks ?? 0),
+    minutes: row.minutes,
+    points: row.points ?? 0,
+    rebounds: row.rebounds,
+    assists: row.assists ?? 0,
+    steals: row.steals,
+    blocks: row.blocks,
   }));
 }
 

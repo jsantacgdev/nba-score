@@ -8,11 +8,14 @@ type Props = {
   size?: number;
 };
 
+/** Por debajo no caben las siglas, y al lado ya van escritas. */
+const CABEN_LAS_SIGLAS = 28;
+
 export function TeamLogo({ logoUrl, abbreviation, size = 48 }: Props) {
   if (!logoUrl) {
     return (
       <View style={[styles.placeholder, { width: size, height: size, borderRadius: radius.full }]}>
-        <Text style={styles.placeholderText}>{abbreviation}</Text>
+        {size >= CABEN_LAS_SIGLAS && <Text style={styles.placeholderText}>{abbreviation}</Text>}
       </View>
     );
   }

@@ -7,19 +7,10 @@ import type { LeaderEntry, RookieRaceOdds } from '@/types/domain';
 const PAGINA = 1000;
 
 /**
- * Quien salió en un draft anterior a este pudo jugar antes de 1984-85,
- * donde empieza el historial, y parecer rookie al volver: Joe Barry Carroll
- * en 1985-86, tras un año en Italia. No se puede confirmar y queda fuera.
- * Con este corte desaparecen los 17 casos de 1985-86 y 1986-87 y no se
- * pierde ningún rookie de verdad de los años siguientes.
- */
-const DRAFT_SIN_HISTORIAL = 1983;
-
-/**
  * Los rookies de una temporada, ordenados por puntos.
  *
  * Rookie es quien no tiene ninguna temporada anterior en el historial, que
- * llega hasta 1984-85. Con 2026-27 salen exactamente los mismos 63 que la
+ * llega hasta 1946-47, la primera de la liga. Con 2026-27 salen exactamente los mismos 63 que la
  * NBA marca con experiencia 0, y así vale también para temporadas pasadas,
  * donde ese dato ya no sirve.
  */
@@ -50,24 +41,7 @@ export async function fetchSeasonRookies(season: string): Promise<LeaderEntry[]>
   // parecerían rookies
   if (conPasado.size === 0) return [];
 
-  const candidatos = jugadores.filter((j) => !conPasado.has(j.playerId));
-  if (candidatos.length === 0) return [];
-
-  const { data: antiguos, error } = await supabase
-    .from('draft_picks')
-    .select('player_id')
-    .in(
-      'player_id',
-      candidatos.map((j) => j.playerId),
-    )
-    .lt('draft_year', DRAFT_SIN_HISTORIAL);
-
-  if (error) throw error;
-  const sinConfirmar = new Set((antiguos ?? []).map((d) => d.player_id));
-
-  return candidatos
-    .filter((j) => !sinConfirmar.has(j.playerId))
-    .map((j, i) => ({ ...j, rank: i + 1 }));
+  return jugadores.filter((j) => !conPasado.has(j.playerId)).map((j, i) => ({ ...j, rank: i + 1 }));
 }
 
 const BASE_ESPN = 'https://sports.core.api.espn.com/v2/sports/basketball/leagues/nba/seasons';

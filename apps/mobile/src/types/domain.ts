@@ -80,37 +80,40 @@ export type PlayerSeasonStats = {
 export type TemporadaJugador = {
   season: string;
   gamesPlayed: number;
-  minutes: number;
+  minutes: number | null;
   points: number;
-  rebounds: number;
+  rebounds: number | null;
   assists: number;
-  steals: number;
-  blocks: number;
-  turnovers: number;
+  steals: number | null;
+  blocks: number | null;
+  turnovers: number | null;
   fieldGoalPct: number;
-  threePointPct: number;
+  threePointPct: number | null;
   freeThrowPct: number;
   /** Si estuvo en más de uno (teamCount), el principal. */
   team?: { abbreviation: string; logoUrl?: string };
   teamCount: number;
 };
 
-/** Lo que sumó un jugador en unos playoffs: totales, no medias. */
+/**
+ * Lo que sumó un jugador en unos playoffs: totales, no medias. En null lo que
+ * la NBA todavía no apuntaba esa temporada.
+ */
 export type PlayoffsJugador = {
   season: string;
   team?: { id: string; name: string; abbreviation: string; logoUrl?: string };
   gamesPlayed: number;
-  minutes: number;
+  minutes: number | null;
   points: number;
-  rebounds: number;
+  rebounds: number | null;
   assists: number;
-  steals: number;
-  blocks: number;
-  turnovers: number;
+  steals: number | null;
+  blocks: number | null;
+  turnovers: number | null;
   fgMade: number;
   fgAttempted: number;
-  fg3Made: number;
-  fg3Attempted: number;
+  fg3Made: number | null;
+  fg3Attempted: number | null;
   ftMade: number;
   ftAttempted: number;
 };
@@ -310,15 +313,15 @@ export type PlayerCareerTotals = {
   playerId: string;
   seasons: number;
   gamesPlayed: number;
-  minutes: number;
+  minutes: number | null;
   points: number;
-  rebounds: number;
+  rebounds: number | null;
   assists: number;
-  steals: number;
-  blocks: number;
-  turnovers: number;
+  steals: number | null;
+  blocks: number | null;
+  turnovers: number | null;
   fieldGoalPct: number;
-  threePointPct: number;
+  threePointPct: number | null;
   freeThrowPct: number;
   championships: number;
   firstSeason: string;
@@ -409,12 +412,12 @@ export type LeaderEntry = {
   teamAbbreviation?: string;
   teamLogoUrl?: string;
   gamesPlayed: number;
-  minutes: number;
+  minutes: number | null;
   points: number;
-  rebounds: number;
+  rebounds: number | null;
   assists: number;
-  steals: number;
-  blocks: number;
+  steals: number | null;
+  blocks: number | null;
 };
 
 /** Lo que ha sumado un jugador en toda la historia de la NBA. */
@@ -423,7 +426,7 @@ export type AllTimeLeaderEntry = {
   playerId: string;
   playerName: string;
   photoUrl?: string;
-  /** Falta en quienes se retiraron antes de 1984: no están en la app. */
+  /** Si no la tiene, no hay nada que abrir. */
   conFicha: boolean;
   /** Solo de quien sigue jugando. */
   teamAbbreviation?: string;
