@@ -137,7 +137,6 @@ function montarSecciones(
     return conDatos([
       {
         title: 'Carrera al Rookie del Año',
-        note: `Opciones de ganarlo según las cuotas de ${cuotas.provider} en ESPN, sin el margen de la casa.`,
         data: favoritos.map((f, i) => ({
           key: f.rookie?.playerId ?? `espn:${f.odds.espnId || f.odds.name}`,
           rookie: f.rookie,
