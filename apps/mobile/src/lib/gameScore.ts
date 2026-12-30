@@ -8,8 +8,27 @@ import type { GameBoxScoreEntry } from '@/types/domain';
  * Como no tenemos rebotes desglosados ni faltas, usamos una versión simplificada
  * que pondera todo lo que tenemos.
  */
-export function calculateGameScore(entry: Omit<GameBoxScoreEntry, 'gameScore'>): number {
-  const score =
+export function calculateGameScore(entry: LineaValorable): number {
+  return Math.round(valorLinea(entry) * 10) / 10;
+}
+
+type LineaValorable = Pick<
+  GameBoxScoreEntry,
+  | 'points'
+  | 'rebounds'
+  | 'assists'
+  | 'steals'
+  | 'blocks'
+  | 'turnovers'
+  | 'fgMade'
+  | 'fgAttempted'
+  | 'ftMade'
+  | 'ftAttempted'
+>;
+
+/** La misma cuenta sin redondear, para ordenar sin empates. */
+export function valorLinea(entry: LineaValorable): number {
+  return (
     entry.points +
     0.4 * entry.fgMade -
     0.7 * entry.fgAttempted -
@@ -18,7 +37,6 @@ export function calculateGameScore(entry: Omit<GameBoxScoreEntry, 'gameScore'>):
     entry.steals +
     0.7 * entry.assists +
     0.7 * entry.blocks -
-    entry.turnovers;
-
-  return Math.round(score * 10) / 10;
+    entry.turnovers
+  );
 }

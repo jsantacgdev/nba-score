@@ -8,6 +8,7 @@ import {
   fetchPlayerCareerTotals,
   fetchPlayerGameLog,
   fetchPlayerSeasonStats,
+  fetchTemporadas,
 } from '@/lib/api/players';
 
 export function usePlayer(playerId: string) {
@@ -47,6 +48,16 @@ export function usePlayerCareerTotals(playerId: string) {
   return useQuery({
     queryKey: ['playerCareerTotals', playerId],
     queryFn: () => fetchPlayerCareerTotals(playerId),
+    enabled: !!playerId,
+    staleTime: 1000 * 60 * 60,
+  });
+}
+
+/** Una fila por temporada regular, para comparar jugadores. */
+export function useTemporadas(playerId: string) {
+  return useQuery({
+    queryKey: ['temporadas', playerId],
+    queryFn: () => fetchTemporadas(playerId),
     enabled: !!playerId,
     staleTime: 1000 * 60 * 60,
   });

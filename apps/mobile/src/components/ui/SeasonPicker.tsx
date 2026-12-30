@@ -17,6 +17,8 @@ export type SeasonOption = {
     name: string;
     photoUrl?: string;
   }[];
+  /** Texto suelto junto a la temporada: "30.1 pts · 82 partidos". */
+  detalle?: string;
 };
 
 function iniciales(nombre: string): string {
@@ -122,6 +124,11 @@ export function SeasonPicker({
                         {item.champion.name}
                       </Text>
                     </>
+                  )}
+                  {item.detalle && (
+                    <Text style={styles.championName} numberOfLines={1}>
+                      {item.detalle}
+                    </Text>
                   )}
                   {item.featuredPlayers?.map((p, i) => (
                     <View key={p.name} style={styles.playerChip}>

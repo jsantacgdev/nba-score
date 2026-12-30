@@ -8,6 +8,7 @@ import type {
   PlayerCareerTotals,
   PlayerGameLogEntry,
   PlayerSeasonStats,
+  TemporadaJugador,
 } from '@/types/domain';
 import type { Database } from '@/types/database';
 
@@ -355,6 +356,36 @@ async function conEquipoRecienteArriba(
     // Es solo el orden: si falla, mejor la carrera por partidos que sin carrera
     return carrera;
   }
+}
+
+/** Sus temporadas regulares, de la más reciente a la más antigua. */
+export async function fetchTemporadas(playerId: string): Promise<TemporadaJugador[]> {
+  const { data, error } = await supabase
+    .from('player_season_history')
+    .select('*, equipo:teams!primary_team_id(abbreviation, logo_url)')
+    .eq('player_id', playerId)
+    .gt('games_played', 0)
+    .order('season', { ascending: false });
+  if (error) throw error;
+
+  return data.map((t) => ({
+    season: t.season,
+    gamesPlayed: t.games_played ?? 0,
+    minutes: t.minutes ?? 0,
+    points: t.points ?? 0,
+    rebounds: t.rebounds ?? 0,
+    assists: t.assists ?? 0,
+    steals: t.steals ?? 0,
+    blocks: t.blocks ?? 0,
+    turnovers: t.turnovers ?? 0,
+    fieldGoalPct: t.field_goal_pct ?? 0,
+    threePointPct: t.three_point_pct ?? 0,
+    freeThrowPct: t.free_throw_pct ?? 0,
+    team: t.equipo
+      ? { abbreviation: t.equipo.abbreviation, logoUrl: t.equipo.logo_url ?? undefined }
+      : undefined,
+    teamCount: t.team_count ?? 1,
+  }));
 }
 
 export async function fetchPlayerCareerTotals(

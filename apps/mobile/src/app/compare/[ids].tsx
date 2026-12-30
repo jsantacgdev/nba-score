@@ -1,18 +1,78 @@
-import { Fragment } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Fragment, useState } from 'react';
+import type { ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { PlayerAvatar } from '@/components/ui/PlayerAvatar';
+import { SeasonButton, SeasonPicker } from '@/components/ui/SeasonPicker';
 import { SectionHeader } from '@/components/ui/SectionHeader';
-import { usePlayer, usePlayerCareerTotals } from '@/hooks/usePlayerDetail';
+import { Selector } from '@/components/ui/Selector';
+import { TeamLogo } from '@/components/ui/TeamLogo';
+import { Trophy } from '@/components/ui/Trophy';
+import {
+  usePlayer,
+  usePlayerAwards,
+  usePlayerCareerTotals,
+  useTemporadas,
+} from '@/hooks/usePlayerDetail';
 import { getPositionName } from '@/constants/positions';
 import { colors, fontFamily, radius, spacing, type } from '@/constants/theme';
-import type { Player } from '@/types/domain';
+import { mejorTemporada, temporadasEnComun } from '@/lib/temporadas';
+import type { Player, PlayerAward, PlayerCareerTotals, TemporadaJugador } from '@/types/domain';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { usePaddingInferior } from '@/hooks/useBottomInset';
 
 type Fila = { label: string; v1: number; v2: number; decimals?: number; suffix?: string };
+
+type Modo = 'carrera' | 'temporada' | 'prime';
+
+const MODOS: { valor: Modo; label: string }[] = [
+  { valor: 'carrera', label: 'Carrera' },
+  { valor: 'temporada', label: 'Temporada' },
+  { valor: 'prime', label: 'Prime' },
+];
+
+/** Lo que tienen igual una temporada y una carrera entera. */
+type Medias = Pick<
+  TemporadaJugador & PlayerCareerTotals,
+  | 'minutes'
+  | 'points'
+  | 'rebounds'
+  | 'assists'
+  | 'steals'
+  | 'blocks'
+  | 'fieldGoalPct'
+  | 'threePointPct'
+  | 'freeThrowPct'
+>;
+
+function filasPorPartido(a: Medias, b: Medias): Fila[] {
+  return [
+    { label: 'Minutos', v1: a.minutes, v2: b.minutes, decimals: 1 },
+    { label: 'Puntos', v1: a.points, v2: b.points, decimals: 1 },
+    { label: 'Rebotes', v1: a.rebounds, v2: b.rebounds, decimals: 1 },
+    { label: 'Asistencias', v1: a.assists, v2: b.assists, decimals: 1 },
+    { label: 'Robos', v1: a.steals, v2: b.steals, decimals: 1 },
+    { label: 'Tapones', v1: a.blocks, v2: b.blocks, decimals: 1 },
+  ];
+}
+
+function filasDeTiro(a: Medias, b: Medias): Fila[] {
+  const fila = (label: string, v1: number, v2: number): Fila => ({
+    label,
+    v1: v1 * 100,
+    v2: v2 * 100,
+    decimals: 1,
+    suffix: '%',
+  });
+  return [
+    fila('Tiros de campo', a.fieldGoalPct, b.fieldGoalPct),
+    fila('Triples', a.threePointPct, b.threePointPct),
+    fila('Tiros libres', a.freeThrowPct, b.freeThrowPct),
+  ];
+}
 
 export default function CompareScreen() {
   const paddingInferior = usePaddingInferior();
@@ -25,8 +85,17 @@ export default function CompareScreen() {
   const { data: p2, isLoading: l2 } = usePlayer(id2);
   const { data: s1, isLoading: ls1 } = usePlayerCareerTotals(id1);
   const { data: s2, isLoading: ls2 } = usePlayerCareerTotals(id2);
+  const { data: t1, isLoading: lt1, isError: et1, refetch: rt1 } = useTemporadas(id1);
+  const { data: t2, isLoading: lt2, isError: et2, refetch: rt2 } = useTemporadas(id2);
+  const { data: premios1 } = usePlayerAwards(id1);
+  const { data: premios2 } = usePlayerAwards(id2);
 
-  const isLoading = l1 || l2 || ls1 || ls2;
+  const [modo, setModo] = useState<Modo>('carrera');
+  const [elegida, setElegida] = useState<string | null>(null);
+  // En Prime cada uno lleva la suya: la calculada, salvo que se elija otra
+  const [prime1, setPrime1] = useState<string | null>(null);
+  const [prime2, setPrime2] = useState<string | null>(null);
+  const [selectorAbierto, setSelectorAbierto] = useState(false);
 
   if (!id1 || !id2) {
     return (
@@ -38,7 +107,7 @@ export default function CompareScreen() {
     );
   }
 
-  if (isLoading) {
+  if (l1 || l2 || ls1 || ls2) {
     return <LoadingState message="Cargando comparativa..." />;
   }
   if (!p1 || !p2) {
@@ -51,61 +120,140 @@ export default function CompareScreen() {
     );
   }
 
-  const trayectoria: Fila[] = s1 && s2
-    ? [
-        { label: 'Temporadas', v1: s1.seasons, v2: s2.seasons },
-        { label: 'Partidos', v1: s1.gamesPlayed, v2: s2.gamesPlayed },
-        { label: 'Anillos', v1: s1.championships, v2: s2.championships },
-      ]
-    : [];
-  const porPartido: Fila[] = s1 && s2
-    ? [
-        { label: 'Minutos', v1: s1.minutes, v2: s2.minutes, decimals: 1 },
-        { label: 'Puntos', v1: s1.points, v2: s2.points, decimals: 1 },
-        { label: 'Rebotes', v1: s1.rebounds, v2: s2.rebounds, decimals: 1 },
-        { label: 'Asistencias', v1: s1.assists, v2: s2.assists, decimals: 1 },
-        { label: 'Robos', v1: s1.steals, v2: s2.steals, decimals: 1 },
-        { label: 'Tapones', v1: s1.blocks, v2: s2.blocks, decimals: 1 },
-      ]
-    : [];
-  const tiro: Fila[] = s1 && s2
-    ? [
-        { label: 'Tiros de campo', v1: s1.fieldGoalPct * 100, v2: s2.fieldGoalPct * 100, decimals: 1, suffix: '%' },
-        { label: 'Triples', v1: s1.threePointPct * 100, v2: s2.threePointPct * 100, decimals: 1, suffix: '%' },
-        { label: 'Tiros libres', v1: s1.freeThrowPct * 100, v2: s2.freeThrowPct * 100, decimals: 1, suffix: '%' },
-      ]
-    : [];
+  const comunes = temporadasEnComun(t1 ?? [], t2 ?? []);
+  const temporada = elegida ?? comunes[0];
+  const mejor1 = mejorTemporada(t1 ?? []);
+  const mejor2 = mejorTemporada(t2 ?? []);
 
-  return (
-    <ScrollView style={styles.container} contentContainerStyle={[styles.content, paddingInferior]}>
-      <View style={styles.playersHeader}>
-        <PlayerHeader player={p1} />
-        <PlayerHeader player={p2} />
-      </View>
+  const de = (lista: TemporadaJugador[] | undefined, season?: string | null) =>
+    lista?.find((t) => t.season === season);
+  const a = modo === 'temporada' ? de(t1, temporada) : (de(t1, prime1) ?? mejor1);
+  const b = modo === 'temporada' ? de(t2, temporada) : (de(t2, prime2) ?? mejor2);
 
-      {s1 && s2 ? (
+  let contenido: ReactNode;
+  if (modo === 'carrera') {
+    contenido =
+      s1 && s2 ? (
         <>
-          <Bloque titulo="Trayectoria" filas={trayectoria} />
-          <Bloque titulo="Medias por partido" filas={porPartido} />
-          <Bloque titulo="Acierto en el tiro" filas={tiro} />
+          <Bloque
+            titulo="Trayectoria"
+            filas={[
+              { label: 'Temporadas', v1: s1.seasons, v2: s2.seasons },
+              { label: 'Partidos', v1: s1.gamesPlayed, v2: s2.gamesPlayed },
+              { label: 'Anillos', v1: s1.championships, v2: s2.championships },
+            ]}
+          />
+          <Bloque titulo="Medias por partido" filas={filasPorPartido(s1, s2)} />
+          <Bloque titulo="Acierto en el tiro" filas={filasDeTiro(s1, s2)} />
           <Text style={styles.nota}>
-            Carreras de {s1.firstSeason} a {s1.lastSeason} y de {s2.firstSeason} a{' '}
-            {s2.lastSeason}. Solo cuentan las temporadas cargadas en la base de datos.
+            Carreras de {s1.firstSeason} a {s1.lastSeason} y de {s2.firstSeason} a {s2.lastSeason}.
+            Solo cuentan las temporadas cargadas en la base de datos.
           </Text>
         </>
       ) : (
-        <EmptyState
-          icon="stats-chart-outline"
-          title="Sin datos para comparar"
-          message="Uno o ambos jugadores no tienen temporadas registradas en el histórico."
-          compact
+        <SinTemporadas />
+      );
+  } else if (lt1 || lt2) {
+    contenido = <LoadingState message="Cargando temporadas..." />;
+  } else if (et1 || et2) {
+    contenido = (
+      <ErrorState
+        compact
+        onRetry={() => {
+          rt1();
+          rt2();
+        }}
+      />
+    );
+  } else if (!t1?.length || !t2?.length) {
+    contenido = <SinTemporadas />;
+  } else if (!a || !b) {
+    contenido = (
+      <EmptyState
+        icon="calendar-outline"
+        title="No coincidieron en la liga"
+        message={`${p1.lastName} y ${p2.lastName} no jugaron ninguna temporada a la vez. En Prime puedes comparar la mejor de cada uno.`}
+        compact
+      />
+    );
+  } else {
+    contenido = (
+      <>
+        <Bloque
+          titulo="Medias por partido"
+          filas={[
+            { label: 'Partidos', v1: a.gamesPlayed, v2: b.gamesPlayed },
+            ...filasPorPartido(a, b),
+          ]}
         />
-      )}
-    </ScrollView>
+        <Bloque titulo="Acierto en el tiro" filas={filasDeTiro(a, b)} />
+        <Text style={styles.nota}>
+          {modo === 'temporada'
+            ? 'Solo cuenta la liga regular.'
+            : 'Prime es la temporada regular en la que más rindió por partido, de las que jugó al menos la mitad. Toca la temporada de cada uno para poner otra.'}
+        </Text>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[styles.content, paddingInferior]}
+      >
+        <Selector opciones={MODOS} valor={modo} onCambio={setModo} style={styles.modos} />
+
+        {modo === 'temporada' && comunes.length > 0 && (
+          <View style={styles.temporadaFila}>
+            <SeasonButton season={temporada} onPress={() => setSelectorAbierto(true)} />
+          </View>
+        )}
+
+        <View style={styles.playersHeader}>
+          <PlayerHeader player={p1}>
+            {modo === 'prime' && (
+              <TemporadaPropia temporadas={t1} actual={a} mejor={mejor1} onElegir={setPrime1} />
+            )}
+            {modo !== 'carrera' && a && <DetalleTemporada temporada={a} premios={premios1} />}
+          </PlayerHeader>
+          <PlayerHeader player={p2}>
+            {modo === 'prime' && (
+              <TemporadaPropia temporadas={t2} actual={b} mejor={mejor2} onElegir={setPrime2} />
+            )}
+            {modo !== 'carrera' && b && <DetalleTemporada temporada={b} premios={premios2} />}
+          </PlayerHeader>
+        </View>
+
+        {contenido}
+      </ScrollView>
+
+      <SeasonPicker
+        visible={selectorAbierto}
+        seasons={comunes.map((season) => ({ season }))}
+        selected={temporada}
+        onSelect={(season) => {
+          setElegida(season);
+          setSelectorAbierto(false);
+        }}
+        onClose={() => setSelectorAbierto(false)}
+      />
+    </>
   );
 }
 
-function PlayerHeader({ player }: { player: Player }) {
+function SinTemporadas() {
+  return (
+    <EmptyState
+      icon="stats-chart-outline"
+      title="Sin datos para comparar"
+      message="Uno o ambos jugadores no tienen temporadas registradas en el histórico."
+      compact
+    />
+  );
+}
+
+function PlayerHeader({ player, children }: { player: Player; children?: ReactNode }) {
   const meta = [
     getPositionName(player.position),
     player.jerseyNumber ? `#${player.jerseyNumber}` : null,
@@ -124,7 +272,92 @@ function PlayerHeader({ player }: { player: Player }) {
         {player.firstName} {player.lastName}
       </Text>
       <Text style={styles.playerMeta}>{meta}</Text>
+      {children}
     </View>
+  );
+}
+
+/** La temporada con la que compite un jugador en Prime, que se puede cambiar. */
+function TemporadaPropia({
+  temporadas,
+  actual,
+  mejor,
+  onElegir,
+}: {
+  temporadas?: TemporadaJugador[];
+  actual?: TemporadaJugador | null;
+  mejor: TemporadaJugador | null;
+  onElegir: (season: string) => void;
+}) {
+  const [abierto, setAbierto] = useState(false);
+  if (!temporadas || !actual) return null;
+
+  return (
+    <>
+      <Pressable
+        onPress={() => setAbierto(true)}
+        accessibilityRole="button"
+        accessibilityLabel={`Temporada ${actual.season}`}
+        accessibilityHint="Cambia la temporada de este jugador"
+        style={({ pressed }) => [styles.primeBoton, pressed && styles.primeBotonPulsado]}
+      >
+        <Text style={styles.primeTexto}>{actual.season}</Text>
+        <Ionicons name="chevron-down" size={14} color={colors.textSecondary} />
+      </Pressable>
+
+      <SeasonPicker
+        visible={abierto}
+        seasons={temporadas.map((t) => ({
+          season: t.season,
+          detalle: `${t.points.toFixed(1)} pts · ${t.gamesPlayed} ${t.gamesPlayed === 1 ? 'partido' : 'partidos'}${
+            t.season === mejor?.season ? ' · Prime' : ''
+          }`,
+        }))}
+        selected={actual.season}
+        onSelect={(season) => {
+          onElegir(season);
+          setAbierto(false);
+        }}
+        onClose={() => setAbierto(false)}
+      />
+    </>
+  );
+}
+
+/** Con qué equipo la jugó y qué ganó. */
+function DetalleTemporada({
+  temporada,
+  premios,
+}: {
+  temporada: TemporadaJugador;
+  premios?: PlayerAward[];
+}) {
+  const suyos = (premios ?? []).filter((p) => p.season === temporada.season);
+
+  return (
+    <>
+      <View style={styles.equipoFila}>
+        {temporada.teamCount > 1 ? (
+          <Text style={styles.playerMeta}>{temporada.teamCount} equipos</Text>
+        ) : temporada.team ? (
+          <>
+            <TeamLogo
+              logoUrl={temporada.team.logoUrl}
+              abbreviation={temporada.team.abbreviation}
+              size={20}
+            />
+            <Text style={styles.playerMeta}>{temporada.team.abbreviation}</Text>
+          </>
+        ) : null}
+      </View>
+      {suyos.length > 0 && (
+        <View style={styles.premios}>
+          {suyos.map((p) => (
+            <Trophy key={p.award} award={p.award} season={p.season} size={30} />
+          ))}
+        </View>
+      )}
+    </>
   );
 }
 
@@ -191,6 +424,39 @@ function StatComparison({ label, v1, v2, decimals = 0, suffix = '' }: Fila) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, paddingTop: spacing.sm },
+
+  modos: { marginBottom: spacing.lg },
+  temporadaFila: {
+    alignItems: 'center',
+    marginBottom: spacing.lg,
+  },
+  primeBoton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    minHeight: 36,
+    marginTop: spacing.xs,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.full,
+    backgroundColor: colors.surface,
+  },
+  primeBotonPulsado: { backgroundColor: colors.surfaceLight },
+  primeTexto: {
+    ...type.stat,
+    fontFamily: fontFamily.bold,
+  },
+  equipoFila: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 22,
+  },
+  premios: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
 
   // Cabecera con ambos jugadores
   playersHeader: {

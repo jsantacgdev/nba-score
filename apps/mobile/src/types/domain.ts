@@ -76,6 +76,25 @@ export type PlayerSeasonStats = {
   freeThrowPct: number;
 };
 
+/** Las medias de un jugador en una temporada regular, sin separar equipos. */
+export type TemporadaJugador = {
+  season: string;
+  gamesPlayed: number;
+  minutes: number;
+  points: number;
+  rebounds: number;
+  assists: number;
+  steals: number;
+  blocks: number;
+  turnovers: number;
+  fieldGoalPct: number;
+  threePointPct: number;
+  freeThrowPct: number;
+  /** Si estuvo en más de uno (teamCount), el principal. */
+  team?: { abbreviation: string; logoUrl?: string };
+  teamCount: number;
+};
+
 export type PlayerGameLogEntry = {
   playerId: string;
   gameId: string;
