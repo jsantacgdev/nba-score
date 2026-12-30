@@ -3,6 +3,10 @@ Playoffs de cada jugador desde 1984-85, sacados de la NBA.
 
 Es una carga de una sola vez: la temporada en curso la mantiene al día
 sync_season_averages con los box scores que ya entran cada noche.
+
+Antes de repetirla: para los playoffs anteriores a 1996-97 la NBA no contesta
+siempre lo mismo, y a veces le faltan jugadores. Las filas guardadas son las
+que suman igual que los totales de cada equipo.
 """
 
 import time
