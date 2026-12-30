@@ -5,6 +5,7 @@ from nba_api.stats.endpoints import playergamelog
 from nba_api.stats.endpoints import playercareerstats
 from nba_api.stats.endpoints import leaguegamefinder
 from nba_api.stats.endpoints import leaguegamelog
+from nba_api.stats.endpoints import leagueleaders
 from nba_api.stats.endpoints import scoreboardv2
 from nba_api.stats.endpoints import scheduleleaguev2
 from nba_api.stats.endpoints import boxscoretraditionalv3
@@ -909,6 +910,58 @@ def get_playoff_totals(season: str) -> list[dict]:
         }
         for _, row in df.iterrows()
     ]
+
+
+def get_all_time_totals() -> list[dict]:
+    """
+    Lo que sumó cada jugador en toda su carrera hasta la temporada pasada, en
+    liga regular. La NBA solo da el total de hoy, así que se le resta lo que
+    lleva en la temporada en curso.
+    """
+
+    def pedir(season: str) -> dict[str, dict]:
+        df = leagueleaders.LeagueLeaders(
+            season=season,
+            season_type_all_star="Regular Season",
+            per_mode48="Totals",
+            stat_category_abbreviation="PTS",
+            timeout=60,
+        ).get_data_frames()[0]
+        return {_id(row["PLAYER_ID"]): row for _, row in df.iterrows()}
+
+    columnas = {
+        "games_played": "GP",
+        "minutes": "MIN",
+        "points": "PTS",
+        "rebounds": "REB",
+        "assists": "AST",
+        "steals": "STL",
+        "blocks": "BLK",
+    }
+    historico = pedir("All Time")
+    time.sleep(REQUEST_DELAY)
+    en_curso = pedir(CURRENT_SEASON)
+
+    filas = []
+    for player_id, row in historico.items():
+        actual = en_curso.get(player_id)
+        fila: dict = {"player_id": player_id, "player_name": row["PLAYER_NAME"]}
+        for campo, columna in columnas.items():
+            # Vacío en lo que entonces no se contaba: no es lo mismo que cero
+            if row[columna] != row[columna]:
+                fila[campo] = None
+                continue
+            fila[campo] = _whole(row, columna) - (
+                _whole(actual, columna) if actual is not None else 0
+            )
+
+        if any((fila[campo] or 0) < 0 for campo in columnas):
+            raise ValueError(f"Los totales de {row['PLAYER_NAME']} no cuadran: {fila}")
+        # Quien ha debutado esta temporada no traía nada
+        if fila["games_played"] > 0:
+            filas.append(fila)
+
+    return filas
 
 
 def get_player_career_splits(player_id: str) -> list[dict]:

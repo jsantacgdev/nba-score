@@ -9,19 +9,19 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
-import { PlayerAvatar } from '@/components/ui/PlayerAvatar';
-import { TeamLogo } from '@/components/ui/TeamLogo';
 import { SeasonButton, SeasonPicker } from '@/components/ui/SeasonPicker';
 import { SearchButton } from '@/components/ui/SearchButton';
+import { Selector } from '@/components/ui/Selector';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useStandingsSeasons } from '@/hooks/useStandings';
 import { useLatestStatsSeason, useSeasonLeaders } from '@/hooks/useLeaders';
+import { HistoricoView } from '@/components/leaders/HistoricoView';
+import { LeaderRow } from '@/components/leaders/LeaderRow';
 import { RookiesView } from '@/components/leaders/RookiesView';
 import { colors, fontFamily, radius, spacing, type } from '@/constants/theme';
-import type { LeaderEntry, LeaderStat } from '@/types/domain';
+import type { LeaderStat } from '@/types/domain';
 
 /** Cada estadística ordena la clasificación; "rookies" cambia de vista. */
 type Campo = LeaderStat | 'rookies';
@@ -36,7 +36,25 @@ const CAMPOS: { stat: Campo; label: string }[] = [
   { stat: 'rookies', label: 'Rookies' },
 ];
 
+type Periodo = 'temporada' | 'historico';
+
+const PERIODOS: { valor: Periodo; label: string }[] = [
+  { valor: 'temporada', label: 'Temporada' },
+  { valor: 'historico', label: 'Histórico' },
+];
+
+/** Desde cuándo apunta la NBA cada cosa: por eso Wilt no sale en tapones. */
+const DESDE: Record<LeaderStat, string> = {
+  points: '1946-47',
+  rebounds: '1950-51',
+  assists: '1946-47',
+  steals: '1973-74',
+  blocks: '1973-74',
+  minutes: '1951-52',
+};
+
 export default function LeadersScreen() {
+  const [periodo, setPeriodo] = useState<Periodo>('temporada');
   const [campo, setCampo] = useState<Campo>('points');
   const [pickedSeason, setPickedSeason] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -45,15 +63,19 @@ export default function LeadersScreen() {
   const { data: ultimaConDatos } = useLatestStatsSeason();
   const season = pickedSeason ?? ultimaConDatos ?? seasons?.[0]?.season;
 
-  const verRookies = campo === 'rookies';
-  const stat: LeaderStat = verRookies ? 'points' : campo;
+  const historico = periodo === 'historico';
+  // Los rookies son de una temporada: en el histórico se pasa a puntos, y al
+  // volver siguen elegidos
+  const verRookies = campo === 'rookies' && !historico;
+  const stat: LeaderStat = campo === 'rookies' ? 'points' : campo;
+  const elegido: Campo = verRookies ? 'rookies' : stat;
   const {
     data: leaders,
     isLoading,
     isRefetching,
     refetch,
     error,
-  } = useSeasonLeaders(season, stat, !verRookies);
+  } = useSeasonLeaders(season, stat, !verRookies && !historico);
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -64,8 +86,14 @@ export default function LeadersScreen() {
         <SearchButton />
       </View>
 
+      <Selector opciones={PERIODOS} valor={periodo} onCambio={setPeriodo} style={styles.periodo} />
+
       <View style={styles.seasonRow}>
-        <SeasonButton season={season} onPress={() => setPickerOpen(true)} />
+        {historico ? (
+          <Text style={styles.alcance}>Suma de liga regular desde {DESDE[stat]}</Text>
+        ) : (
+          <SeasonButton season={season} onPress={() => setPickerOpen(true)} />
+        )}
       </View>
 
       {/* Campo por el que se ordena */}
@@ -75,26 +103,28 @@ export default function LeadersScreen() {
         style={styles.chipsScroll}
         contentContainerStyle={styles.chips}
       >
-        {CAMPOS.map((c) => (
+        {CAMPOS.filter((c) => !historico || c.stat !== 'rookies').map((c) => (
           <Pressable
             key={c.stat}
             onPress={() => setCampo(c.stat)}
             accessibilityRole="button"
-            accessibilityState={{ selected: campo === c.stat }}
+            accessibilityState={{ selected: elegido === c.stat }}
             style={({ pressed }) => [
               styles.chip,
-              pressed && campo !== c.stat && styles.chipPressed,
-              campo === c.stat && styles.chipActive,
+              pressed && elegido !== c.stat && styles.chipPressed,
+              elegido === c.stat && styles.chipActive,
             ]}
           >
-            <Text style={[styles.chipText, campo === c.stat && styles.chipTextActive]}>
+            <Text style={[styles.chipText, elegido === c.stat && styles.chipTextActive]}>
               {c.label}
             </Text>
           </Pressable>
         ))}
       </ScrollView>
 
-      {verRookies ? (
+      {historico ? (
+        <HistoricoView stat={stat} />
+      ) : verRookies ? (
         <RookiesView season={season} esActual={!!season && season === ultimaConDatos} />
       ) : (
         <>
@@ -131,7 +161,12 @@ export default function LeadersScreen() {
               />
             }
             renderItem={({ item, index }) => (
-              <LeaderRow entry={item} destacado={stat} primero={index === 0} />
+              <LeaderRow
+                entry={item}
+                stat={stat}
+                valor={item[stat].toFixed(1)}
+                primero={index === 0}
+              />
             )}
           />
         </>
@@ -152,69 +187,6 @@ export default function LeadersScreen() {
   );
 }
 
-function iniciales(nombre: string): string {
-  const partes = nombre.trim().split(/\s+/);
-  return ((partes[0]?.[0] ?? '') + (partes[1]?.[0] ?? '')).toUpperCase();
-}
-
-const ETIQUETA: Record<LeaderStat, string> = {
-  points: 'PTS',
-  rebounds: 'REB',
-  assists: 'AST',
-  steals: 'ROB',
-  blocks: 'TAP',
-  minutes: 'MIN',
-};
-
-/**
- * Una fila de la clasificación. Solo se muestra la cifra por la que se
- * ordena; el resto de medias están a un toque, en la ficha del jugador.
- */
-function LeaderRow({
-  entry,
-  destacado,
-  primero,
-}: {
-  entry: LeaderEntry;
-  destacado: LeaderStat;
-  primero: boolean;
-}) {
-  const valor = entry[destacado];
-  const partidos = `${entry.gamesPlayed} ${entry.gamesPlayed === 1 ? 'partido' : 'partidos'}`;
-
-  return (
-    <Pressable
-      onPress={() => router.push({ pathname: '/player/[id]', params: { id: entry.playerId } })}
-      accessibilityRole="button"
-      accessibilityLabel={`${entry.rank}. ${entry.playerName}, ${valor.toFixed(1)} ${ETIQUETA[destacado]}`}
-      style={({ pressed }) => [styles.fila, !primero && styles.filaConLinea, pressed && styles.filaPressed]}
-    >
-      <Text style={styles.rank}>{entry.rank}</Text>
-
-      <PlayerAvatar photoUrl={entry.photoUrl} initials={iniciales(entry.playerName)} size={40} />
-
-      <View style={styles.info}>
-        <Text style={styles.name} numberOfLines={1}>
-          {entry.playerName}
-        </Text>
-        <View style={styles.teamRow}>
-          {entry.teamAbbreviation && (
-            <TeamLogo logoUrl={entry.teamLogoUrl} abbreviation={entry.teamAbbreviation} size={14} />
-          )}
-          <Text style={styles.teamText} numberOfLines={1}>
-            {[entry.teamAbbreviation, partidos].filter(Boolean).join(' · ')}
-          </Text>
-        </View>
-      </View>
-
-      <View style={styles.valorCelda}>
-        <Text style={styles.valor}>{valor.toFixed(1)}</Text>
-        <Text style={styles.valorEtiqueta}>{ETIQUETA[destacado]}</Text>
-      </View>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   topBar: {
@@ -227,12 +199,17 @@ const styles = StyleSheet.create({
   title: {
     ...type.screenTitle,
   },
+  periodo: { marginHorizontal: spacing.lg, marginTop: spacing.md },
   seasonRow: {
     flexDirection: 'row',
+    alignItems: 'center',
+    // La misma altura con el botón que con el texto, para que nada salte
+    minHeight: 60,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
     paddingBottom: spacing.sm,
   },
+  alcance: { ...type.caption, color: colors.textMuted },
   chipsScroll: { flexGrow: 0, flexShrink: 0 },
   chips: {
     paddingHorizontal: spacing.lg,
@@ -259,49 +236,4 @@ const styles = StyleSheet.create({
   chipTextActive: { color: colors.background, fontFamily: fontFamily.semibold },
 
   list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
-  fila: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    minHeight: 64,
-  },
-  filaConLinea: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-  },
-  filaPressed: { backgroundColor: colors.surface },
-  rank: {
-    ...type.stat,
-    minWidth: 22,
-    textAlign: 'center',
-    color: colors.textMuted,
-  },
-  info: { flex: 1 },
-  name: {
-    ...type.teamName,
-    fontSize: 16,
-  },
-  teamRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    marginTop: 2,
-  },
-  teamText: {
-    ...type.caption,
-    color: colors.textMuted,
-  },
-  valorCelda: { alignItems: 'flex-end', minWidth: 52 },
-  valor: {
-    ...type.stat,
-    fontFamily: fontFamily.bold,
-    fontSize: 19,
-    lineHeight: 24,
-  },
-  valorEtiqueta: {
-    ...type.label,
-    fontSize: 11,
-    lineHeight: 14,
-    color: colors.textMuted,
-  },
 });

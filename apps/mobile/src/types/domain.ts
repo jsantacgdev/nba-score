@@ -417,6 +417,21 @@ export type LeaderEntry = {
   blocks: number;
 };
 
+/** Lo que ha sumado un jugador en toda la historia de la NBA. */
+export type AllTimeLeaderEntry = {
+  rank: number;
+  playerId: string;
+  playerName: string;
+  photoUrl?: string;
+  /** Falta en quienes se retiraron antes de 1984: no están en la app. */
+  conFicha: boolean;
+  /** Solo de quien sigue jugando. */
+  teamAbbreviation?: string;
+  teamLogoUrl?: string;
+  gamesPlayed: number;
+  total: number;
+};
+
 /** Lo que paga un rookie para ser Rookie del Año, según una casa de apuestas. */
 export type RookieOdds = {
   espnId: string;

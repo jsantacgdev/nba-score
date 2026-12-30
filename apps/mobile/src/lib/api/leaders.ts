@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase';
-import type { LeaderEntry, LeaderStat } from '@/types/domain';
+import type { AllTimeLeaderEntry, LeaderEntry, LeaderStat } from '@/types/domain';
 
 export async function fetchLatestStatsSeason(): Promise<string | null> {
   const { data, error } = await supabase
@@ -67,4 +67,26 @@ export async function fetchSeasonLeaders(
     .filter((j) => j.gamesPlayed >= minimo)
     .slice(0, limit)
     .map((j, i) => ({ ...j, rank: i + 1 }));
+}
+
+/** Los que más han sumado en toda la historia, con la temporada en curso. */
+export async function fetchAllTimeLeaders(stat: LeaderStat): Promise<AllTimeLeaderEntry[]> {
+  const { data, error } = await supabase.rpc('all_time_leaders', {
+    target_stat: stat,
+    target_limit: 100,
+  });
+
+  if (error) throw error;
+
+  return (data ?? []).map((row) => ({
+    rank: row.puesto,
+    playerId: row.player_id,
+    playerName: row.player_name,
+    photoUrl: row.photo_url ?? undefined,
+    conFicha: row.has_profile,
+    teamAbbreviation: row.team_abbreviation ?? undefined,
+    teamLogoUrl: row.team_logo_url ?? undefined,
+    gamesPlayed: row.games_played,
+    total: row.total,
+  }));
 }

@@ -1237,6 +1237,21 @@ export type Database = {
       }
     }
     Functions: {
+      all_time_leaders: {
+        Args: { target_limit?: number; target_stat?: string }
+        Returns: {
+          games_played: number
+          has_profile: boolean
+          photo_url: string
+          player_id: string
+          player_name: string
+          puesto: number
+          team_abbreviation: string
+          team_id: string
+          team_logo_url: string
+          total: number
+        }[]
+      }
       award_history: {
         Args: { target_award: string }
         Returns: {
