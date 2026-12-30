@@ -26,7 +26,7 @@ export async function fetchStatsSeasons(): Promise<string[]> {
  * porcentaje de los partidos del que más ha jugado esa temporada. Así una
  * media de 4 partidos no se cuela por delante de una de 24.
  */
-const MINIMO_PARTIDOS = 0.75;
+const MINIMO_PARTIDOS = 0.5;
 
 /** Basta para traer a todos los jugadores de una temporada (rondan 500). */
 const TODA_LA_TEMPORADA = 1000;
