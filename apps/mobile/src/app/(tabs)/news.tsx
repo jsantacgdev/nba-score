@@ -287,7 +287,9 @@ function MovimientoRow({ entry }: { entry: FeedEntry }) {
         </View>
 
         <View style={styles.lateral}>
-          {entry.subtitle ? <Text style={styles.tipo}>{tipoMovimiento(entry.subtitle)}</Text> : null}
+          {entry.subtitle ? (
+            <Text style={styles.tipo}>{tipoMovimiento(entry.subtitle, entry.detail)}</Text>
+          ) : null}
           <Text style={styles.fecha}>{formatRelative(entry.happenedAt)}</Text>
         </View>
       </View>

@@ -486,7 +486,7 @@ function TeamMovementRow({ entry }: { entry: TeamMovement }) {
           {esDraft ? 'Elección de draft' : entry.playerName}
         </Text>
         <Text style={styles.movMetaTexto}>
-          {tipoMovimiento(entry.type)} · {formatDateDMY(entry.date)}
+          {tipoMovimiento(entry.type, entry.description)} · {formatDateDMY(entry.date)}
         </Text>
       </View>
 

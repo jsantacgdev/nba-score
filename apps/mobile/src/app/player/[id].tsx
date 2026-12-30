@@ -689,7 +689,7 @@ function MovementRow({ entry }: { entry: PlayerMovement }) {
             entry.type === 'Trade' && styles.movementBadgeTrade,
           ]}
         >
-          <Text style={styles.movementBadgeText}>{tipoMovimiento(entry.type)}</Text>
+          <Text style={styles.movementBadgeText}>{tipoMovimiento(entry.type, entry.description)}</Text>
         </View>
       </View>
 

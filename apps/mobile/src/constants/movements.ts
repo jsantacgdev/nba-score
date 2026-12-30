@@ -2,16 +2,23 @@
  * Como se llama en castellano cada tipo de movimiento.
  *
  * Los nombres son los del feed de la NBA. "Signing" cubre tanto el fichaje
- * de un agente libre como la renovacion, y por eso se traduce por el
- * mercado y no por el gesto.
+ * de un agente libre como la renovacion, y cual de los dos es solo lo
+ * dice el texto.
  */
-export function tipoMovimiento(tipo: string): string {
+export function tipoMovimiento(tipo: string, descripcion = ''): string {
   if (tipo === 'Trade') return 'Traspaso';
-  if (tipo === 'Signing') return 'Agencia libre';
+  if (tipo === 'Signing') return tipoFirma(descripcion);
   if (tipo === 'Waive') return 'Corte';
   if (tipo === 'AwardOnWaivers') return 'Reclamado';
   if (tipo === 'ContractConverted') return 'Contrato convertido';
   return tipo;
+}
+
+function tipoFirma(descripcion: string): string {
+  if (/\bExtension\b/i.test(descripcion)) return 'Ampliación';
+  if (/\bRookie Scale Contract\b/i.test(descripcion)) return 'Contrato de novato';
+  if (/\bre-signed\b/i.test(descripcion)) return 'Renovación';
+  return 'Fichaje';
 }
 
 /**
