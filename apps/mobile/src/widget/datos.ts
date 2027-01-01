@@ -10,7 +10,7 @@ import { completarLogos, type LogosWidget } from './logos';
 const CLAVE = 'widget:partidos';
 const HORA = 3_600_000;
 const HORAS_EN_JUEGO = 5;
-const HORAS_PREVIAS = 5;
+const ORDEN_ESTADOS: Game['status'][] = ['final', 'live', 'scheduled'];
 
 type EquipoWidget = { siglas: string; logo?: string; puntos: number };
 
@@ -31,15 +31,10 @@ export type DatosWidget = {
   actualizado: number;
 };
 
-function ordenar(partidos: Game[], ahora: number): Game[] {
-  const enJuego = partidos.filter((p) => p.status === 'live');
-  const proximos = partidos.filter((p) => p.status === 'scheduled');
-  const acabados = partidos.filter((p) => p.status === 'final');
-  const siguiente = proximos[0]?.startsAt.getTime() ?? Infinity;
+function ordenar(partidos: Game[]): Game[] {
+  const porFecha = [...partidos].sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
 
-  return siguiente - ahora < HORAS_PREVIAS * HORA
-    ? [...enJuego, ...proximos, ...acabados]
-    : [...enJuego, ...acabados, ...proximos];
+  return ORDEN_ESTADOS.flatMap((estado) => porFecha.filter((p) => p.status === estado));
 }
 
 async function conMarcadorEnDirecto(partidos: Game[], ahora: number): Promise<Game[]> {
@@ -71,7 +66,6 @@ export async function pedirDatos(): Promise<DatosWidget> {
   );
   const elegidos = ordenar(
     await conMarcadorEnDirecto(favoritos.length > 0 ? suyos : partidos, ahora),
-    ahora,
   );
 
   const datos: DatosWidget = {
