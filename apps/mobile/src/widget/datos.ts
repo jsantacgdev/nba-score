@@ -58,7 +58,7 @@ export async function pedirDatos(): Promise<DatosWidget> {
   const [guardados, favoritos, partidos] = await Promise.all([
     datosGuardados(),
     getFavoriteIds('teams'),
-    fetchGamesBetween(desde, addDays(hoy, 2)),
+    fetchGamesBetween(desde, addDays(hoy, 1)),
   ]);
 
   const suyos = partidos.filter(

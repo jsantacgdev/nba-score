@@ -10,7 +10,7 @@ import {
 } from 'react-native-android-widget';
 import { colors, fontFamily } from '@/constants/theme';
 import { textoPeriodo } from '@/lib/directo';
-import { addDays, formatDayMonth, formatTime, getWeekdayLabel, isSameDay } from '@/lib/format';
+import { formatDayMonth, formatTime, getWeekdayLabel, isSameDay } from '@/lib/format';
 import type { DatosWidget, PartidoWidget } from './datos';
 import type { LogosWidget } from './logos';
 
@@ -62,9 +62,7 @@ function repartir(partidos: PartidoWidget[], altoWidget: number): Medidas & { ca
 }
 
 function textoDia(empieza: Date): string {
-  const hoy = new Date();
-  if (isSameDay(empieza, hoy)) return 'Hoy';
-  if (isSameDay(empieza, addDays(hoy, 1))) return 'Mañana';
+  if (isSameDay(empieza, new Date())) return 'Hoy';
   const dia = getWeekdayLabel(empieza);
   return `${dia.charAt(0)}${dia.slice(1).toLowerCase()} ${formatDayMonth(empieza)}`;
 }
@@ -363,7 +361,7 @@ export function PartidosWidget({
         <Mensaje
           texto={
             datos
-              ? 'No hay partidos hoy ni mañana'
+              ? 'No hay partidos hoy'
               : actualizando
                 ? 'Cargando partidos…'
                 : 'No se han podido cargar los partidos'
