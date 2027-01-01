@@ -12,6 +12,10 @@ export function calculateGameScore(entry: LineaValorable): number {
   return Math.round(valorLinea(entry) * 10) / 10;
 }
 
+export function haJugado(entry: LineaValorable & { minutes: number }): boolean {
+  return entry.minutes > 0 || valorLinea(entry) !== 0;
+}
+
 type LineaValorable = Pick<
   GameBoxScoreEntry,
   | 'points'

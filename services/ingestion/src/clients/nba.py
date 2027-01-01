@@ -37,7 +37,7 @@ def get_team_name(team_id: str) -> str:
 
 def season_date_range(season: str = CURRENT_SEASON) -> tuple[date, date]:
     start_year = int(season.split("-")[0])
-    return date(start_year, 9, 1), date(start_year + 1, 8, 31)
+    return date(start_year, 9, 1), date(start_year + 1, 10, 31)
 
 SEASON_TYPE_BY_PREFIX = {
     "001": "preseason",
@@ -942,6 +942,86 @@ def get_playoff_totals(season: str) -> list[dict]:
         }
         for _, row in df.iterrows()
     ]
+
+
+_LINEA_ANTIGUA = (
+    "MIN",
+    "PTS",
+    "REB",
+    "AST",
+    "STL",
+    "BLK",
+    "TOV",
+    "FGM",
+    "FGA",
+    "FG3M",
+    "FG3A",
+    "FTM",
+    "FTA",
+)
+
+
+def get_season_lines(season: str, season_type: str) -> dict[str, dict[str, dict]]:
+    df = leaguegamelog.LeagueGameLog(
+        season=season,
+        season_type_all_star=season_type,
+        player_or_team_abbreviation="P",
+        timeout=60,
+    ).get_data_frames()[0]
+
+    partidos: dict[str, dict[str, dict]] = {}
+    for _, row in df.iterrows():
+        mas_menos = row.get("PLUS_MINUS")
+        partidos.setdefault(_id(row["GAME_ID"]), {})[_id(row["PLAYER_ID"])] = {
+            "team_id": _id(row["TEAM_ID"]),
+            "name": str(row["PLAYER_NAME"] or "").strip(),
+            "points": _whole(row, "PTS"),
+            "line": [
+                *(_whole(row, columna) for columna in _LINEA_ANTIGUA),
+                None if mas_menos is None or mas_menos != mas_menos else int(mas_menos),
+            ],
+        }
+    return partidos
+
+
+_LINEA_SUELTA = (
+    "points",
+    "reboundsTotal",
+    "assists",
+    "steals",
+    "blocks",
+    "turnovers",
+    "fieldGoalsMade",
+    "fieldGoalsAttempted",
+    "threePointersMade",
+    "threePointersAttempted",
+    "freeThrowsMade",
+    "freeThrowsAttempted",
+)
+
+
+def get_game_lines(game_id: str) -> dict[str, dict]:
+    df = boxscoretraditionalv3.BoxScoreTraditionalV3(
+        game_id=game_id, timeout=30
+    ).player_stats.get_data_frame()
+
+    hay_mas_menos = any(_whole(row, "plusMinusPoints") for _, row in df.iterrows())
+    jugadores: dict[str, dict] = {}
+    for _, row in df.iterrows():
+        minutos = str(row.get("minutes") or "").partition(":")[0]
+        if not minutos.isdigit():
+            continue
+        jugadores[_id(row["personId"])] = {
+            "team_id": _id(row["teamId"]),
+            "name": f"{row['firstName']} {row['familyName']}".strip(),
+            "points": _whole(row, "points"),
+            "line": [
+                int(minutos),
+                *(_whole(row, columna) for columna in _LINEA_SUELTA),
+                _whole(row, "plusMinusPoints") if hay_mas_menos else None,
+            ],
+        }
+    return jugadores
 
 
 def get_all_time_totals() -> list[dict]:

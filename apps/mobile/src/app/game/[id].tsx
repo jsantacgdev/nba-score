@@ -31,6 +31,7 @@ import { HeadToHead } from '@/components/game/HeadToHead';
 import { ComoLlegan } from '@/components/game/ComoLlegan';
 import { Probabilidad } from '@/components/game/Probabilidad';
 import { boxScoreDesdeDirecto } from '@/lib/api/live';
+import { haJugado } from '@/lib/gameScore';
 import { boxScoreDesdeEspn, buscadorDeFotos, lineasPorCuarto } from '@/lib/liveBoxScore';
 import { PlayerGameStats } from '@/components/game/PlayerGameStats';
 import {
@@ -445,6 +446,7 @@ export default function GameDetailScreen() {
               }
             />
             <Banquillo
+              titulo={quintetoDe(selectedTeam).length ? 'Suplentes' : 'Jugadores'}
               jugadores={suplentesDe(selectedTeam)}
               onDetalle={(p) => abrirDetalle(selectedTeam, p)}
             />
@@ -466,6 +468,13 @@ export default function GameDetailScreen() {
             cuarto={cuarto}
             isLoading={cargandoEvento || cargandoDesglose}
             isError={falloEvento || falloDesglose}
+          />
+        ) : jugado && !rosterLocal.length && !rosterVisitante.length ? (
+          <EmptyState
+            icon="people-outline"
+            title="Sin estadísticas"
+            message="No hay estadísticas de los jugadores de este partido."
+            compact
           />
         ) : jugado ? (
           <>
@@ -835,7 +844,7 @@ function TeamBoxScore({
           style={({ pressed }) => [
             styles.playerRow,
             pressed && styles.playerRowPressed,
-            !porCuarto && p.minutes === 0 && styles.playerRowDnp,
+            !porCuarto && !haJugado(p) && styles.playerRowDnp,
           ]}
         >
           <View style={[styles.colPlayer, styles.playerCol]}>
@@ -876,9 +885,11 @@ function TeamBoxScore({
 }
 
 function Banquillo({
+  titulo,
   jugadores,
   onDetalle,
 }: {
+  titulo: string;
   jugadores: GameBoxScoreEntry[];
   onDetalle: (jugador: GameBoxScoreEntry) => void;
 }) {
@@ -887,10 +898,10 @@ function Banquillo({
 
   return (
     <View style={styles.banquillo}>
-      <SectionHeader title="Suplentes" count={jugadores.length} />
+      <SectionHeader title={titulo} count={jugadores.length} />
 
       {jugadores.map((p) => {
-        const jugo = p.minutes > 0;
+        const jugo = haJugado(p);
         return (
           <Pressable
             key={p.playerId}
@@ -913,7 +924,9 @@ function Banquillo({
 
             {jugo ? (
               <>
-                <Text style={styles.suplenteMin}>{formatMinutes(p.minutes, conSegundos)}</Text>
+                <Text style={styles.suplenteMin}>
+                  {p.minutes > 0 ? formatMinutes(p.minutes, conSegundos) : '-'}
+                </Text>
                 <Text style={[styles.suplenteStat, styles.statPuntos]}>{p.points}</Text>
                 <Text style={styles.suplenteStat}>{p.rebounds}</Text>
                 <Text style={styles.suplenteStat}>{p.assists}</Text>

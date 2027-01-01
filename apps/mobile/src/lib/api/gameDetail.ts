@@ -1,10 +1,53 @@
 import { supabase } from '@/lib/supabase';
 import { equiposDelPartido } from '@/lib/equipoEnPartido';
-import { calculateGameScore } from '@/lib/gameScore';
+import { calculateGameScore, haJugado } from '@/lib/gameScore';
 import type { Game, GameBoxScoreEntry, GameDetail, GameLineupPlayer } from '@/types/domain';
 import type { Database } from '@/types/database';
 
 type GameLogRow = Database['public']['Tables']['player_game_log']['Row'];
+
+type LineaPartido = Pick<
+  GameLogRow,
+  | 'player_id'
+  | 'game_id'
+  | 'season'
+  | 'is_home'
+  | 'minutes'
+  | 'seconds_played'
+  | 'points'
+  | 'rebounds'
+  | 'assists'
+  | 'steals'
+  | 'blocks'
+  | 'turnovers'
+  | 'fg_made'
+  | 'fg_attempted'
+  | 'fg3_made'
+  | 'fg3_attempted'
+  | 'ft_made'
+  | 'ft_attempted'
+  | 'plus_minus'
+> & { nombre?: string };
+
+type LineaAntigua = [
+  player_id: string,
+  is_home: number,
+  minutes: number,
+  points: number,
+  rebounds: number,
+  assists: number,
+  steals: number,
+  blocks: number,
+  turnovers: number,
+  fg_made: number,
+  fg_attempted: number,
+  fg3_made: number,
+  fg3_attempted: number,
+  ft_made: number,
+  ft_attempted: number,
+  plus_minus: number | null,
+  nombre?: string,
+];
 
 async function fetchGame(gameId: string): Promise<Game | null> {
   const { data, error } = await supabase
@@ -54,7 +97,7 @@ async function fetchGame(gameId: string): Promise<Game | null> {
 }
 
 function mapBoxScoreEntry(
-  log: GameLogRow,
+  log: LineaPartido,
   player: {
     id: string;
     first_name: string;
@@ -84,7 +127,7 @@ function mapBoxScoreEntry(
     fg3Attempted: log.fg3_attempted ?? 0,
     ftMade: log.ft_made ?? 0,
     ftAttempted: log.ft_attempted ?? 0,
-    plusMinus: log.plus_minus ?? 0,
+    plusMinus: log.plus_minus ?? undefined,
   };
 
   return {
@@ -93,11 +136,17 @@ function mapBoxScoreEntry(
   };
 }
 
+function entradaSinFicha(log: LineaPartido, nombre: string, teamId: string): GameBoxScoreEntry {
+  const [first_name = '', ...resto] = nombre.split(' ');
+  const player = { id: log.player_id, first_name, last_name: resto.join(' '), photo_url: null };
+  return { ...mapBoxScoreEntry(log, player, teamId), sinFicha: true };
+}
+
 /**
  * Equipos por los que pasó cada jugador en una temporada. Solo se piden los
  * de quienes no traen "is_home", que es lo que dice con quién jugaron.
  */
-async function fetchEquiposTemporada(logs: GameLogRow[]): Promise<Map<string, Set<string>>> {
+async function fetchEquiposTemporada(logs: LineaPartido[]): Promise<Map<string, Set<string>>> {
   const equipos = new Map<string, Set<string>>();
   const sinEquipo = logs.filter((l) => l.is_home === null);
   const temporada = sinEquipo.find((l) => l.season)?.season;
@@ -120,6 +169,41 @@ async function fetchEquiposTemporada(logs: GameLogRow[]): Promise<Map<string, Se
   return equipos;
 }
 
+async function fetchLineasAntiguas(gameIds: string[]): Promise<LineaPartido[]> {
+  if (gameIds.length === 0) return [];
+
+  const { data, error } = await supabase
+    .from('old_box_scores')
+    .select('game_id, lines')
+    .in('game_id', gameIds);
+  if (error) throw error;
+
+  return (data ?? []).flatMap(({ game_id, lines }) =>
+    (lines as unknown as LineaAntigua[]).map((l) => ({
+      player_id: l[0],
+      game_id,
+      season: '',
+      is_home: l[1] === 1,
+      minutes: l[2],
+      seconds_played: null,
+      points: l[3],
+      rebounds: l[4],
+      assists: l[5],
+      steals: l[6],
+      blocks: l[7],
+      turnovers: l[8],
+      fg_made: l[9],
+      fg_attempted: l[10],
+      fg3_made: l[11],
+      fg3_attempted: l[12],
+      ft_made: l[13],
+      ft_attempted: l[14],
+      plus_minus: l[15],
+      nombre: l[16],
+    })),
+  );
+}
+
 /**
  * Box score de uno o varios partidos de la misma temporada, cada línea con
  * el equipo con el que jugó ese día. Los partidos sin box score no salen.
@@ -128,7 +212,7 @@ export async function fetchBoxScores(games: Game[]): Promise<Map<string, GameBox
   const boxScores = new Map<string, GameBoxScoreEntry[]>();
   if (games.length === 0) return boxScores;
 
-  const { data: logs, error: logsError } = await supabase
+  const { data: recientes, error: logsError } = await supabase
     .from('player_game_log')
     .select('*')
     .in(
@@ -136,7 +220,13 @@ export async function fetchBoxScores(games: Game[]): Promise<Map<string, GameBox
       games.map((g) => g.id),
     );
   if (logsError) throw logsError;
-  if (!logs || logs.length === 0) return boxScores;
+
+  const conActa = new Set((recientes ?? []).map((l) => l.game_id));
+  const antiguas = await fetchLineasAntiguas(
+    games.filter((g) => g.status === 'final' && !conActa.has(g.id)).map((g) => g.id),
+  );
+  const logs: LineaPartido[] = [...(recientes ?? []), ...antiguas];
+  if (logs.length === 0) return boxScores;
 
   // Traemos datos de los jugadores en una sola query
   const [{ data: players, error: playersError }, equiposTemporada] = await Promise.all([
@@ -170,8 +260,9 @@ export async function fetchBoxScores(games: Game[]): Promise<Map<string, GameBox
     const entradas: GameBoxScoreEntry[] = [];
     for (const log of suyos) {
       const player = playersMap.get(log.player_id);
-      if (!player) continue;
-      entradas.push(mapBoxScoreEntry(log, player, equipoDe.get(log.player_id) ?? ''));
+      const equipo = equipoDe.get(log.player_id) ?? '';
+      if (player) entradas.push(mapBoxScoreEntry(log, player, equipo));
+      else if (log.nombre) entradas.push(entradaSinFicha(log, log.nombre, equipo));
     }
     boxScores.set(game.id, entradas);
   }
@@ -235,7 +326,7 @@ export async function fetchGameDetail(gameId: string): Promise<GameDetail | null
     .sort((a, b) => b.minutes - a.minutes);
 
   // MVP: el de mayor Game Score entre los que jugaron
-  const playedEntries = allEntries.filter((e) => e.minutes > 0);
+  const playedEntries = allEntries.filter(haJugado);
   const mvp =
     playedEntries.length > 0
       ? playedEntries.reduce((best, e) => (e.gameScore > best.gameScore ? e : best))

@@ -4,17 +4,20 @@
  */
 
 /**
- * ESPN abrevia seis equipos de otra forma que la NBA.
+ * ESPN abrevia nueve equipos de otra forma que la NBA.
  *
  * Importa porque sus identificadores de partido son suyos y no se parecen
  * a los de la NBA, asi que los partidos se cruzan por equipos y fecha.
  */
 const ABREVIATURAS_ESPN: Record<string, string> = {
   GS: 'GSW',
+  NJ: 'BKN',
   NO: 'NOP',
   NY: 'NYK',
   SA: 'SAS',
+  SEA: 'OKC',
   UTAH: 'UTA',
+  VAN: 'MEM',
   WSH: 'WAS',
 };
 

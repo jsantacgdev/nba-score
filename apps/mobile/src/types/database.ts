@@ -117,6 +117,29 @@ export type Database = {
           },
         ]
       }
+      old_box_scores: {
+        Row: {
+          game_id: string
+          lines: Json
+        }
+        Insert: {
+          game_id: string
+          lines: Json
+        }
+        Update: {
+          game_id?: string
+          lines?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "old_box_scores_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: true
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       game_starters: {
         Row: {
           game_id: string

@@ -24,6 +24,7 @@ export function MVPCard({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${titulo}: ${nombre}, ${mvp.points} puntos, ${mvp.rebounds} rebotes, ${mvp.assists} asistencias`}
+      disabled={mvp.sinFicha}
       onPress={() => router.push({ pathname: '/player/[id]', params: { id: mvp.playerId } })}
       style={({ pressed }) => [styles.mvpCard, pressed && styles.mvpCardPressed]}
     >

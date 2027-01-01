@@ -5,6 +5,7 @@ import { PlayerAvatar } from '@/components/ui/PlayerAvatar';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { usePaddingInferior } from '@/hooks/useBottomInset';
 import { formatMinutosFila } from '@/lib/format';
+import { haJugado } from '@/lib/gameScore';
 import type { LineaCuarto } from '@/lib/liveBoxScore';
 import { colors, fontFamily, fontSize, radius, spacing } from '@/constants/theme';
 import type { GameBoxScoreEntry } from '@/types/domain';
@@ -109,7 +110,7 @@ export function PlayerGameStats({
 
   if (!jugador) return null;
 
-  const jugo = jugador.minutes > 0;
+  const jugo = haJugado(jugador);
   const descuadra = porCuarto.length
     ? FILAS.some(
         (f) => porCuarto.reduce((t, c) => t + f.suma(c), 0) !== f.oficial(jugador),
@@ -140,7 +141,7 @@ export function PlayerGameStats({
                   <TeamLogo logoUrl={equipoLogo} abbreviation={equipoAbbr} size={16} />
                 )}
                 {equipoAbbr && <Text style={styles.metaTexto}>{equipoAbbr}</Text>}
-                {jugo && (
+                {jugador.minutes > 0 && (
                   <Text style={styles.metaTexto}>· {formatMinutosFila(jugador)} min</Text>
                 )}
               </View>
@@ -212,27 +213,34 @@ export function PlayerGameStats({
               )}
 
               <View style={styles.pie}>
-                <Suelto etiqueta="MIN" valor={formatMinutosFila(jugador)} />
                 <Suelto
-                  etiqueta="+/-"
-                  valor={jugador.plusMinus > 0 ? `+${jugador.plusMinus}` : `${jugador.plusMinus}`}
+                  etiqueta="MIN"
+                  valor={jugador.minutes > 0 ? formatMinutosFila(jugador) : '-'}
                 />
+                {jugador.plusMinus !== undefined && (
+                  <Suelto
+                    etiqueta="+/-"
+                    valor={jugador.plusMinus > 0 ? `+${jugador.plusMinus}` : `${jugador.plusMinus}`}
+                  />
+                )}
                 <Suelto etiqueta="VAL" valor={jugador.gameScore.toFixed(1)} />
               </View>
             </ScrollView>
           )}
 
           {/* Un toque en la tabla trae aquí; la ficha queda a un toque más */}
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              onCerrar();
-              router.push({ pathname: '/player/[id]', params: { id: jugador.playerId } });
-            }}
-            style={({ pressed }) => [styles.verFicha, pressed && styles.verFichaPressed]}
-          >
-            <Text style={styles.verFichaTexto}>Ver ficha completa</Text>
-          </Pressable>
+          {!jugador.sinFicha && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                onCerrar();
+                router.push({ pathname: '/player/[id]', params: { id: jugador.playerId } });
+              }}
+              style={({ pressed }) => [styles.verFicha, pressed && styles.verFichaPressed]}
+            >
+              <Text style={styles.verFichaTexto}>Ver ficha completa</Text>
+            </Pressable>
+          )}
         </Pressable>
       </Pressable>
     </Modal>

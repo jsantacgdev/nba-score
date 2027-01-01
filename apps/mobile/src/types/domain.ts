@@ -201,8 +201,9 @@ export type GameBoxScoreEntry = {
   fg3Attempted: number;
   ftMade: number;
   ftAttempted: number;
-  plusMinus: number;
+  plusMinus?: number;
   gameScore: number;
+  sinFicha?: boolean;
 };
 
 export type GameLineupPlayer = {
