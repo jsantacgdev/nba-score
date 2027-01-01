@@ -22,6 +22,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { queryClient } from '@/lib/queryClient';
+import { destinoDelAviso } from '@/lib/destinoDelAviso';
 import { useSyncPushRegistration } from '@/hooks/useNotifications';
 import { colors, fontFamily } from '@/constants/theme';
 
@@ -70,11 +71,9 @@ export default function RootLayout() {
     if (!fontsLoaded || !respuestaAviso) return;
     if (respuestaAviso.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
 
-    const gameId = respuestaAviso.notification.request.content.data?.gameId;
+    const destino = destinoDelAviso(respuestaAviso.notification.request.content.data);
     Notifications.clearLastNotificationResponse();
-    if (typeof gameId === 'string' && gameId) {
-      router.push({ pathname: '/game/[id]', params: { id: gameId } });
-    }
+    if (destino) router.push(destino);
   }, [respuestaAviso, fontsLoaded]);
 
   if (!fontsLoaded) {

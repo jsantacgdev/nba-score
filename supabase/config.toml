@@ -410,3 +410,6 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 # La llama pg_cron con su propio secreto (NOTIFY_GAMES_SECRET), no con un JWT
 [functions.notify-games]
 verify_jwt = false
+
+[functions.notify-players]
+verify_jwt = false

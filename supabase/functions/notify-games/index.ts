@@ -8,6 +8,7 @@
 // ese retraso ya no sirve.
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { CANAL, enviarExpo, type MensajeExpo } from '../_shared/expo.ts';
 import { type Jugador, lineasDeResumen, textosPorJugador } from './jugadores.ts';
 
 const SECRETO = Deno.env.get('NOTIFY_GAMES_SECRET');
@@ -24,10 +25,6 @@ const ESPN_RESUMEN = `${ESPN}/summary`;
 // ESPN responde 403 a todo User-Agent que empiece por "Deno", que es el que
 // pone fetch aquí por defecto. Con este responde normal.
 const CABECERAS_ESPN = { 'User-Agent': 'nba-scores/1.0', Accept: 'application/json' };
-const EXPO_PUSH = 'https://exp.host/--/api/v2/push/send';
-
-// Debe coincidir con el canal que crea la app (src/lib/notifications.ts)
-const CANAL = 'avisos';
 
 // Partidos que miramos: los que empiezan en los próximos minutos (la hora
 // de la tabla puede ir algo por detrás de la real) y los que empezaron
@@ -67,16 +64,6 @@ type EventoEspn = {
 };
 
 type Momento = 'start' | 'final';
-
-type MensajeExpo = {
-  to: string;
-  title: string;
-  body: string;
-  data: Record<string, string>;
-  channelId: string;
-  priority: 'high';
-  sound: 'default';
-};
 
 function json(cuerpo: unknown, status = 200): Response {
   return new Response(JSON.stringify(cuerpo), {
@@ -226,7 +213,7 @@ async function revisar() {
       sound: 'default',
     }));
 
-    const enviado = await enviarExpo(mensajes);
+    const enviado = await enviarExpo(supabase, mensajes);
     if (!enviado) {
       // Expo no respondió: se suelta la reserva para reintentar en un minuto
       await supabase.from('push_sent').delete().eq('game_id', partido.id).eq('kind', momento);
@@ -333,37 +320,4 @@ async function pedirEspn(fecha: string): Promise<EventoEspn[]> {
       visitante: equipo(lado('away')),
     };
   });
-}
-
-/** Manda los avisos. Devuelve false si Expo no los ha aceptado. */
-async function enviarExpo(mensajes: MensajeExpo[]): Promise<boolean> {
-  for (let i = 0; i < mensajes.length; i += 100) {
-    const lote = mensajes.slice(i, i + 100);
-    const respuesta = await fetch(EXPO_PUSH, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(lote),
-    });
-    if (!respuesta.ok) {
-      console.warn(`Expo respondió ${respuesta.status}: ${await respuesta.text()}`);
-      return false;
-    }
-
-    const { data: tickets = [] } = await respuesta.json();
-    let fallaNuestro = false;
-    // deno-lint-ignore no-explicit-any
-    for (const [j, ticket] of (tickets as any[]).entries()) {
-      if (ticket?.status !== 'error') continue;
-      console.warn(`Aviso rechazado para ${lote[j].to}:`, JSON.stringify(ticket));
-      // La app se desinstaló o el token caducó: no se le vuelve a mandar
-      if (ticket?.details?.error === 'DeviceNotRegistered') {
-        await supabase.from('push_devices').update({ enabled: false }).eq('token', lote[j].to);
-      }
-      // Falta o falla la clave FCM en EAS: no ha salido nada, y en cuanto
-      // se arregle el siguiente minuto lo vuelve a intentar
-      if (ticket?.details?.fault === 'developer') fallaNuestro = true;
-    }
-    if (fallaNuestro) return false;
-  }
-  return true;
 }

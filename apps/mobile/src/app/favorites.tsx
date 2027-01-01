@@ -78,7 +78,7 @@ export default function FavoritesScreen() {
             color={avisosActivos ? colors.primary : colors.textMuted}
           />
           <View style={styles.avisoTexto}>
-            <Text style={styles.avisoTitulo}>Avisos de partido</Text>
+            <Text style={styles.avisoTitulo}>Avisos</Text>
             <Text style={styles.avisoDetalle}>
               {textoAvisos(favoriteIds.length > 0, playerIds.length > 0)}
             </Text>
@@ -86,7 +86,7 @@ export default function FavoritesScreen() {
           <Switch
             value={avisosActivos}
             onValueChange={(v) => alternarAvisos.mutate(v)}
-            accessibilityLabel="Avisos de partido"
+            accessibilityLabel="Avisos de tus favoritos"
             disabled={alternarAvisos.isPending}
             trackColor={{ false: colors.surfaceLight, true: colors.primaryDark }}
             thumbColor={avisosActivos ? colors.primary : colors.textMuted}
@@ -210,9 +210,9 @@ export default function FavoritesScreen() {
 }
 
 function textoAvisos(equipos: boolean, jugadores: boolean): string {
-  if (!jugadores) return 'Al empezar y al acabar los partidos de tus equipos';
-  if (!equipos) return 'Al acabar los partidos de tus jugadores, con lo que han hecho';
-  return 'Al empezar y al acabar los partidos de tus equipos, y al acabar los de tus jugadores, con lo que han hecho';
+  if (!jugadores) return 'Inicio y final de los partidos, traspasos y bajas importantes de tus equipos';
+  if (!equipos) return 'Lo que hacen tus jugadores en cada partido, sus bajas y sus cambios de equipo';
+  return 'Partidos, traspasos y bajas importantes de tus equipos, y todo lo de tus jugadores';
 }
 
 function FilaJugador({ jugador }: { jugador: FavoritePlayer }) {

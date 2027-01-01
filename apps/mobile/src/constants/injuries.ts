@@ -15,6 +15,7 @@ const ESTADOS: Record<string, string> = {
   Probable: 'Probable',
   Available: 'Disponible',
   'Game Time Decision': 'Decisión a última hora',
+  Suspension: 'Suspendido',
 };
 
 const ZONAS: Record<string, Zona> = {
@@ -65,6 +66,16 @@ const ZONAS: Record<string, Zona> = {
   Rest: { es: 'Descanso' },
   Undisclosed: { es: 'Sin especificar' },
   'Not Specified': { es: 'Sin especificar' },
+  None: { es: 'Sin especificar' },
+  'Lower Body': { es: 'Tren inferior' },
+  Pectoral: { es: 'Pectoral' },
+  Biceps: { es: 'Bíceps' },
+  Teeth: { es: 'Dientes' },
+  Lips: { es: 'Labios' },
+  Fracture: { es: 'Fractura', f: true },
+  Suspension: { es: 'Sanción', f: true },
+  "Coach's Decision": { es: 'Decisión técnica', f: true },
+  'Not Injury Related': { es: 'Motivo no médico' },
 };
 
 export function estadoLesion(valor?: string): string | undefined {

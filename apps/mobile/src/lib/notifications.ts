@@ -52,8 +52,8 @@ export async function prepararCanal(): Promise<void> {
 
   // HIGH para que salga como aviso flotante y no solo en la barra
   await Notifications.setNotificationChannelAsync(CANAL, {
-    name: 'Partidos',
-    description: 'Inicio y resultado final de tus equipos y jugadores favoritos',
+    name: 'Favoritos',
+    description: 'Partidos, traspasos y bajas de tus equipos y jugadores favoritos',
     importance: Notifications.AndroidImportance.HIGH,
     vibrationPattern: [0, 250, 250, 250],
     lightColor: colors.primary,
