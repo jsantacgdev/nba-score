@@ -34,8 +34,8 @@ import { boxScoreDesdeDirecto } from '@/lib/api/live';
 import { haJugado } from '@/lib/gameScore';
 import { boxScoreDesdeEspn, buscadorDeFotos, lineasPorCuarto } from '@/lib/liveBoxScore';
 import { PlayerGameStats } from '@/components/game/PlayerGameStats';
+import { fusionarDirecto } from '@/lib/directo';
 import {
-  fusionarDirecto,
   useLiveLineup,
   useLiveBoxScore,
   useLiveScoreboard,

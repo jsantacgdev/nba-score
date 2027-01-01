@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import { NumeroVivo } from '@/components/ui/NumeroVivo';
 import { PuntoVivo } from '@/components/ui/PuntoVivo';
 import type { Game } from '@/types/domain';
+import { textoPeriodo } from '@/lib/directo';
 import { formatShortDate, formatTime } from '@/lib/format';
 import { useRelojVivo } from '@/hooks/useRelojVivo';
 import { colors, radius, spacing, type } from '@/constants/theme';
@@ -141,14 +142,6 @@ function Equipo({
       )}
     </View>
   );
-}
-
-/** 1-4 → "Q1".."Q4"; 5 → "PR"; 6 → "PR2"... */
-function textoPeriodo(period?: number): string {
-  if (!period) return '';
-  if (period <= 4) return `Q${period}`;
-  const prorroga = period - 4;
-  return prorroga === 1 ? 'PR' : `PR${prorroga}`;
 }
 
 const FRANJA = 3;

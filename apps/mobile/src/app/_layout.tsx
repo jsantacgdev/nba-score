@@ -20,10 +20,11 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
-import { View } from 'react-native';
+import { AppState, View } from 'react-native';
 import { queryClient } from '@/lib/queryClient';
 import { destinoDelAviso } from '@/lib/destinoDelAviso';
 import { useSyncPushRegistration } from '@/hooks/useNotifications';
+import { actualizarWidget } from '@/widget';
 import { colors, fontFamily } from '@/constants/theme';
 
 Notifications.setNotificationHandler({
@@ -65,6 +66,14 @@ export default function RootLayout() {
     BarlowCondensed_700Bold,
     BarlowCondensed_800ExtraBold,
   });
+
+  useEffect(() => {
+    void actualizarWidget();
+    const suscripcion = AppState.addEventListener('change', (estado) => {
+      if (estado === 'active') void actualizarWidget();
+    });
+    return () => suscripcion.remove();
+  }, []);
 
   useEffect(() => {
     // Hasta que no hay fuentes no está montado el Stack al que navegar

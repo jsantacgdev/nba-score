@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  claveEnfrentamiento,
   fetchDesglosePartido,
   fetchEventoEspn,
   fetchLiveBoxScore,
@@ -9,8 +8,9 @@ import {
   fetchLiveScoreboard,
   fetchPlayerPeriods,
 } from '@/lib/api/live';
+import { cruzarDirecto } from '@/lib/directo';
 import { fetchStartingLineups } from '@/lib/api/starters';
-import type { Game, LiveScoreboardGame } from '@/types/domain';
+import type { Game } from '@/types/domain';
 
 const REFRESCO_MARCADOR = 10_000;
 const REFRESCO_ESPERA = 60_000;
@@ -20,14 +20,6 @@ const REFRESCO_CUARTOS = 90_000;
 
 /** Si la consulta falla se reintenta a este ritmo en vez de rendirse. */
 const REFRESCO_TRAS_FALLO = 30_000;
-
-/**
- * Margen para dar por bueno el cruce entre un partido en directo y el
- * nuestro. ESPN usa sus propios identificadores, asi que se cruzan por
- * equipos; la hora evita confundir dos enfrentamientos iguales de dias
- * distintos.
- */
-const MARGEN_CRUCE_MS = 12 * 60 * 60 * 1000;
 
 export function useLiveScoreboard(activo = true) {
   return useQuery({
@@ -53,24 +45,6 @@ export function useLiveScoreboard(activo = true) {
   });
 }
 
-export function fusionarDirecto(game: Game, vivo?: LiveScoreboardGame): Game {
-  if (!vivo) return game;
-
-  // Si el cruce fuera al reves, local y visitante irian cambiados
-  const invertido =
-    vivo.homeAbbr !== game.homeTeam.abbreviation &&
-    vivo.awayAbbr === game.homeTeam.abbreviation;
-
-  return {
-    ...game,
-    status: vivo.status,
-    scoreHome: invertido ? vivo.awayScore : vivo.homeScore,
-    scoreAway: invertido ? vivo.homeScore : vivo.awayScore,
-    period: vivo.period || game.period,
-    timeRemaining: vivo.clock ?? game.timeRemaining,
-  };
-}
-
 export function useGamesConDirecto(games: Game[] | undefined, activo = true) {
   const { data, dataUpdatedAt } = useLiveScoreboard(activo);
 
@@ -78,28 +52,9 @@ export function useGamesConDirecto(games: Game[] | undefined, activo = true) {
     if (!games?.length) return games ?? [];
     if (!data?.length) return games;
 
-    // El cruce va por enfrentamiento y no por identificador: los de ESPN
-    // son suyos y no coinciden con los de la NBA.
-    const porEnfrentamiento = new Map<string, LiveScoreboardGame[]>();
-    for (const vivo of data) {
-      const clave = claveEnfrentamiento(vivo.awayAbbr, vivo.homeAbbr);
-      const lista = porEnfrentamiento.get(clave);
-      if (lista) lista.push(vivo);
-      else porEnfrentamiento.set(clave, [vivo]);
-    }
-
-    return games.map((g) => {
-      const candidatos = porEnfrentamiento.get(
-        claveEnfrentamiento(g.awayTeam.abbreviation, g.homeTeam.abbreviation),
-      );
-      if (!candidatos?.length) return g;
-
-      const vivo = candidatos.find(
-        (v) => Math.abs(v.startsAt.getTime() - g.startsAt.getTime()) < MARGEN_CRUCE_MS,
-      );
-      if (!vivo) return g;
-      return { ...fusionarDirecto(g, vivo), liveUpdatedAt: dataUpdatedAt };
-    });
+    return cruzarDirecto(games, data).map((game, i) =>
+      game === games[i] ? game : { ...game, liveUpdatedAt: dataUpdatedAt },
+    );
   }, [games, data, dataUpdatedAt]);
 }
 
