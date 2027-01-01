@@ -19,8 +19,9 @@ import { useLatestStatsSeason, useSeasonLeaders, useStatsSeasons } from '@/hooks
 import { HistoricoView } from '@/components/leaders/HistoricoView';
 import { LeaderRow } from '@/components/leaders/LeaderRow';
 import { RookiesView } from '@/components/leaders/RookiesView';
+import { esPorcentaje, MINIMO_HISTORICO } from '@/lib/minimosDeTiro';
 import { colors, fontFamily, radius, spacing, type } from '@/constants/theme';
-import type { LeaderStat } from '@/types/domain';
+import type { LeaderEntry, LeaderStat } from '@/types/domain';
 
 /** Cada estadística ordena la clasificación; "rookies" cambia de vista. */
 type Campo = LeaderStat | 'rookies';
@@ -31,6 +32,10 @@ const CAMPOS: { stat: Campo; label: string }[] = [
   { stat: 'assists', label: 'Asistencias' },
   { stat: 'steals', label: 'Robos' },
   { stat: 'blocks', label: 'Tapones' },
+  { stat: 'threes', label: 'Triples' },
+  { stat: 'fieldGoalPct', label: '% Tiros de campo' },
+  { stat: 'threePointPct', label: '% Triples' },
+  { stat: 'freeThrowPct', label: '% Tiros libres' },
   { stat: 'minutes', label: 'Minutos' },
   { stat: 'rookies', label: 'Rookies' },
 ];
@@ -50,7 +55,22 @@ const DESDE: Record<LeaderStat, string> = {
   steals: '1973-74',
   blocks: '1973-74',
   minutes: '1951-52',
+  threes: '1979-80',
+  fieldGoalPct: '1946-47',
+  threePointPct: '1979-80',
+  freeThrowPct: '1946-47',
 };
+
+function alcance(stat: LeaderStat): string {
+  return esPorcentaje(stat)
+    ? `Liga regular desde ${DESDE[stat]}, con ${MINIMO_HISTORICO[stat]} o más`
+    : `Suma de liga regular desde ${DESDE[stat]}`;
+}
+
+function cifra(jugador: LeaderEntry, stat: LeaderStat): string {
+  const valor = jugador[stat] ?? 0;
+  return (esPorcentaje(stat) ? valor * 100 : valor).toFixed(1);
+}
 
 export default function LeadersScreen() {
   const [periodo, setPeriodo] = useState<Periodo>('temporada');
@@ -69,7 +89,7 @@ export default function LeadersScreen() {
   const stat: LeaderStat = campo === 'rookies' ? 'points' : campo;
   const elegido: Campo = verRookies ? 'rookies' : stat;
   const sinContar = !!season && season < DESDE[stat];
-  const etiqueta = CAMPOS.find((c) => c.stat === stat)?.label ?? '';
+  const etiqueta = CAMPOS.find((c) => c.stat === stat)?.label.replace('% ', '') ?? '';
   const {
     data: leaders,
     isLoading,
@@ -91,7 +111,7 @@ export default function LeadersScreen() {
 
       <View style={styles.seasonRow}>
         {historico ? (
-          <Text style={styles.alcance}>Suma de liga regular desde {DESDE[stat]}</Text>
+          <Text style={styles.alcance}>{alcance(stat)}</Text>
         ) : (
           <SeasonButton season={season} onPress={() => setPickerOpen(true)} />
         )}
@@ -169,7 +189,7 @@ export default function LeadersScreen() {
               <LeaderRow
                 entry={item}
                 stat={stat}
-                valor={(item[stat] ?? 0).toFixed(1)}
+                valor={cifra(item, stat)}
                 primero={index === 0}
               />
             )}

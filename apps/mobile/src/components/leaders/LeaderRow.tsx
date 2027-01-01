@@ -13,6 +13,10 @@ const ETIQUETA: Record<LeaderStat, string> = {
   steals: 'ROB',
   blocks: 'TAP',
   minutes: 'MIN',
+  threes: 'T3',
+  fieldGoalPct: 'TC%',
+  threePointPct: 'T3%',
+  freeThrowPct: 'TL%',
 };
 
 function iniciales(nombre: string): string {

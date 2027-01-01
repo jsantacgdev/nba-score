@@ -876,6 +876,33 @@ _SUMAS = {
     "ft_attempted": "FTA",
 }
 
+TIROS = (
+    "fg_made",
+    "fg_attempted",
+    "fg3_made",
+    "fg3_attempted",
+    "ft_made",
+    "ft_attempted",
+)
+
+
+def get_season_shooting(season: str) -> dict[str, dict]:
+    df = leagueleaders.LeagueLeaders(
+        season=season,
+        season_type_all_star="Regular Season",
+        per_mode48="Totals",
+        stat_category_abbreviation="PTS",
+        timeout=60,
+    ).get_data_frames()[0]
+    sin_apuntar = df.isna()
+    return {
+        _id(row["PLAYER_ID"]): {
+            campo: None if sin_apuntar.at[i, _SUMAS[campo]] else _whole(row, _SUMAS[campo])
+            for campo in TIROS
+        }
+        for i, row in df.iterrows()
+    }
+
 
 def get_playoff_totals(season: str) -> list[dict]:
     """
@@ -942,6 +969,7 @@ def get_all_time_totals() -> list[dict]:
         "assists": "AST",
         "steals": "STL",
         "blocks": "BLK",
+        **{campo: _SUMAS[campo] for campo in TIROS},
     }
     historico = pedir("All Time")
     time.sleep(REQUEST_DELAY)

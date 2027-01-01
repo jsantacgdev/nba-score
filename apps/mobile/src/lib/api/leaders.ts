@@ -1,5 +1,19 @@
 import { supabase } from '@/lib/supabase';
+import { esPorcentaje, llegaAlMinimoDeTiros } from '@/lib/minimosDeTiro';
 import type { AllTimeLeaderEntry, LeaderEntry, LeaderStat } from '@/types/domain';
+
+const CAMPO_SQL: Record<LeaderStat, string> = {
+  points: 'points',
+  rebounds: 'rebounds',
+  assists: 'assists',
+  steals: 'steals',
+  blocks: 'blocks',
+  minutes: 'minutes',
+  threes: 'threes',
+  fieldGoalPct: 'field_goal_pct',
+  threePointPct: 'three_point_pct',
+  freeThrowPct: 'free_throw_pct',
+};
 
 export async function fetchLatestStatsSeason(): Promise<string | null> {
   const { data, error } = await supabase
@@ -35,7 +49,7 @@ const TODA_LA_TEMPORADA = 1000;
 export async function fetchSeasonPlayers(season: string, stat: LeaderStat): Promise<LeaderEntry[]> {
   const { data, error } = await supabase.rpc('season_leaders', {
     target_season: season,
-    target_stat: stat,
+    target_stat: CAMPO_SQL[stat],
     target_limit: TODA_LA_TEMPORADA,
   });
 
@@ -56,6 +70,15 @@ export async function fetchSeasonPlayers(season: string, stat: LeaderStat): Prom
     assists: row.assists ?? 0,
     steals: row.steals,
     blocks: row.blocks,
+    threes: row.threes,
+    fieldGoalPct: row.field_goal_pct,
+    threePointPct: row.three_point_pct,
+    freeThrowPct: row.free_throw_pct,
+    fgMade: row.fg_made,
+    fgAttempted: row.fg_attempted,
+    fg3Made: row.fg3_made,
+    ftMade: row.ft_made,
+    ftAttempted: row.ft_attempted,
   }));
 }
 
@@ -73,6 +96,7 @@ export async function fetchSeasonLeaders(
 
   return jugadores
     .filter((j) => j.gamesPlayed >= minimo)
+    .filter((j) => !esPorcentaje(stat) || llegaAlMinimoDeTiros(j, stat, season, maxPartidos))
     .slice(0, limit)
     .map((j, i) => ({ ...j, rank: i + 1 }));
 }
@@ -80,7 +104,7 @@ export async function fetchSeasonLeaders(
 /** Los que más han sumado en toda la historia, con la temporada en curso. */
 export async function fetchAllTimeLeaders(stat: LeaderStat): Promise<AllTimeLeaderEntry[]> {
   const { data, error } = await supabase.rpc('all_time_leaders', {
-    target_stat: stat,
+    target_stat: CAMPO_SQL[stat],
     target_limit: 100,
   });
 

@@ -401,7 +401,17 @@ export type DraftYear = {
   }[];
 };
 
-export type LeaderStat = 'points' | 'rebounds' | 'assists' | 'steals' | 'blocks' | 'minutes';
+export type ShootingPctStat = 'fieldGoalPct' | 'threePointPct' | 'freeThrowPct';
+
+export type LeaderStat =
+  | 'points'
+  | 'rebounds'
+  | 'assists'
+  | 'steals'
+  | 'blocks'
+  | 'minutes'
+  | 'threes'
+  | ShootingPctStat;
 
 export type LeaderEntry = {
   rank: number;
@@ -418,6 +428,15 @@ export type LeaderEntry = {
   assists: number;
   steals: number | null;
   blocks: number | null;
+  threes: number | null;
+  fieldGoalPct: number | null;
+  threePointPct: number | null;
+  freeThrowPct: number | null;
+  fgMade: number | null;
+  fgAttempted: number | null;
+  fg3Made: number | null;
+  ftMade: number | null;
+  ftAttempted: number | null;
 };
 
 /** Lo que ha sumado un jugador en toda la historia de la NBA. */

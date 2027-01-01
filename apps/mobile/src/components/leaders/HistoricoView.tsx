@@ -3,6 +3,7 @@ import { LeaderRow } from '@/components/leaders/LeaderRow';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { useAllTimeLeaders } from '@/hooks/useLeaders';
+import { esPorcentaje } from '@/lib/minimosDeTiro';
 import { miles } from '@/lib/rachas';
 import { colors, spacing } from '@/constants/theme';
 import type { LeaderStat } from '@/types/domain';
@@ -43,7 +44,7 @@ export function HistoricoView({ stat }: { stat: LeaderStat }) {
         <LeaderRow
           entry={item}
           stat={stat}
-          valor={miles(item.total)}
+          valor={esPorcentaje(stat) ? (item.total * 100).toFixed(1) : miles(item.total)}
           primero={index === 0}
           conFicha={item.conFicha}
         />

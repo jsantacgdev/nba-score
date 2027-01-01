@@ -772,6 +772,12 @@ export type Database = {
           assists: number | null
           blocks: number | null
           field_goal_pct: number | null
+          fg_attempted: number | null
+          fg_made: number | null
+          fg3_attempted: number | null
+          fg3_made: number | null
+          ft_attempted: number | null
+          ft_made: number | null
           former_team: string | null
           free_throw_pct: number | null
           games_played: number | null
@@ -792,6 +798,12 @@ export type Database = {
           assists?: number | null
           blocks?: number | null
           field_goal_pct?: number | null
+          fg_attempted?: number | null
+          fg_made?: number | null
+          fg3_attempted?: number | null
+          fg3_made?: number | null
+          ft_attempted?: number | null
+          ft_made?: number | null
           former_team?: string | null
           free_throw_pct?: number | null
           games_played?: number | null
@@ -812,6 +824,12 @@ export type Database = {
           assists?: number | null
           blocks?: number | null
           field_goal_pct?: number | null
+          fg_attempted?: number | null
+          fg_made?: number | null
+          fg3_attempted?: number | null
+          fg3_made?: number | null
+          ft_attempted?: number | null
+          ft_made?: number | null
           former_team?: string | null
           free_throw_pct?: number | null
           games_played?: number | null
@@ -1630,6 +1648,14 @@ export type Database = {
         Returns: {
           assists: number
           blocks: number
+          field_goal_pct: number
+          fg_attempted: number
+          fg_made: number
+          fg3_attempted: number
+          fg3_made: number
+          free_throw_pct: number
+          ft_attempted: number
+          ft_made: number
           games_played: number
           minutes: number
           photo_url: string
@@ -1642,6 +1668,8 @@ export type Database = {
           team_abbreviation: string
           team_id: string
           team_logo_url: string
+          three_point_pct: number
+          threes: number
         }[]
       }
       season_standings: {
