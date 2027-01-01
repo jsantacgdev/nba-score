@@ -3,15 +3,16 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 import { setBackgroundColorAsync } from 'expo-system-ui';
-import { reloadAsync, useUpdates } from 'expo-updates';
+import { reloadAsync } from 'expo-updates';
+import { useBuscarActualizacion } from '@/hooks/useBuscarActualizacion';
 import { colors, fontFamily, radius, spacing, type } from '@/constants/theme';
 
 export function AvisoActualizacion({ bottom }: { bottom: number }) {
-  const { isUpdatePending } = useUpdates();
+  const hayVersionNueva = useBuscarActualizacion();
   const [descartado, setDescartado] = useState(false);
   const [aplicando, setAplicando] = useState(false);
 
-  if (!isUpdatePending || descartado) return null;
+  if (!hayVersionNueva || descartado) return null;
 
   const actualizar = async () => {
     setAplicando(true);
