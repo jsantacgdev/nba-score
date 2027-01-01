@@ -13,6 +13,7 @@ const CAMPO_SQL: Record<LeaderStat, string> = {
   fieldGoalPct: 'field_goal_pct',
   threePointPct: 'three_point_pct',
   freeThrowPct: 'free_throw_pct',
+  trueShootingPct: 'true_shooting_pct',
 };
 
 export async function fetchLatestStatsSeason(): Promise<string | null> {
@@ -64,6 +65,7 @@ export async function fetchSeasonPlayers(season: string, stat: LeaderStat): Prom
     teamAbbreviation: row.team_abbreviation ?? undefined,
     teamLogoUrl: row.team_logo_url ?? undefined,
     gamesPlayed: row.games_played ?? 0,
+    teamGames: row.team_games,
     minutes: row.minutes,
     points: row.points ?? 0,
     rebounds: row.rebounds,
@@ -74,6 +76,7 @@ export async function fetchSeasonPlayers(season: string, stat: LeaderStat): Prom
     fieldGoalPct: row.field_goal_pct,
     threePointPct: row.three_point_pct,
     freeThrowPct: row.free_throw_pct,
+    trueShootingPct: row.true_shooting_pct,
     fgMade: row.fg_made,
     fgAttempted: row.fg_attempted,
     fg3Made: row.fg3_made,

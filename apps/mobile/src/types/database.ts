@@ -1461,6 +1461,26 @@ export type Database = {
           title: string
         }[]
       }
+      player_splits: {
+        Args: { target_player_id: string; target_season?: string }
+        Returns: {
+          assists: number
+          blocks: number
+          field_goal_pct: number
+          free_throw_pct: number
+          games_played: number
+          grupo: string
+          minutes: number
+          points: number
+          rebounds: number
+          rival_abbreviation: string | null
+          rival_id: string | null
+          rival_logo_url: string | null
+          steals: number
+          three_point_pct: number
+          turnovers: number
+        }[]
+      }
       playoff_bracket: {
         Args: { target_season: string }
         Returns: {
@@ -1666,10 +1686,12 @@ export type Database = {
           rebounds: number
           steals: number
           team_abbreviation: string
+          team_games: number
           team_id: string
           team_logo_url: string
           three_point_pct: number
           threes: number
+          true_shooting_pct: number
         }[]
       }
       season_standings: {

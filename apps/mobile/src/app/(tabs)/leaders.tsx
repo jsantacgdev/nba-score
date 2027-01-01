@@ -36,6 +36,7 @@ const CAMPOS: { stat: Campo; label: string }[] = [
   { stat: 'fieldGoalPct', label: '% Tiros de campo' },
   { stat: 'threePointPct', label: '% Triples' },
   { stat: 'freeThrowPct', label: '% Tiros libres' },
+  { stat: 'trueShootingPct', label: '% Tiro real' },
   { stat: 'minutes', label: 'Minutos' },
   { stat: 'rookies', label: 'Rookies' },
 ];
@@ -59,6 +60,7 @@ const DESDE: Record<LeaderStat, string> = {
   fieldGoalPct: '1946-47',
   threePointPct: '1979-80',
   freeThrowPct: '1946-47',
+  trueShootingPct: '1946-47',
 };
 
 function alcance(stat: LeaderStat): string {
@@ -142,6 +144,10 @@ export default function LeadersScreen() {
           </Pressable>
         ))}
       </ScrollView>
+
+      {!verRookies && stat === 'trueShootingPct' && (
+        <Text style={styles.nota}>Tiene en cuenta los triples y los tiros libres.</Text>
+      )}
 
       {historico ? (
         <HistoricoView stat={stat} />
@@ -235,6 +241,12 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
   },
   alcance: { ...type.caption, color: colors.textMuted },
+  nota: {
+    ...type.caption,
+    color: colors.textMuted,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
+  },
   chipsScroll: { flexGrow: 0, flexShrink: 0 },
   chips: {
     paddingHorizontal: spacing.lg,

@@ -17,6 +17,7 @@ const ETIQUETA: Record<LeaderStat, string> = {
   fieldGoalPct: 'TC%',
   threePointPct: 'T3%',
   freeThrowPct: 'TL%',
+  trueShootingPct: 'TR%',
 };
 
 function iniciales(nombre: string): string {

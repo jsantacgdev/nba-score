@@ -2,9 +2,15 @@ import type { LeaderEntry, LeaderStat, ShootingPctStat } from '@/types/domain';
 
 type CampoDeTiro = 'fgMade' | 'fgAttempted' | 'fg3Made' | 'ftMade' | 'ftAttempted';
 
-type Minimo = { desde: string; campo: CampoDeTiro; tiros: number; porPartido?: boolean };
+type Minimo = {
+  desde: string;
+  campo: CampoDeTiro | 'tirosReales';
+  tiros: number;
+  porPartido?: boolean;
+};
 
 const PARTIDOS_COMPLETOS = 82;
+const PESO_TIRO_LIBRE = 0.44;
 
 const MINIMOS: Record<ShootingPctStat, Minimo[]> = {
   fieldGoalPct: [
@@ -44,20 +50,43 @@ const MINIMOS: Record<ShootingPctStat, Minimo[]> = {
     { desde: '1948-49', campo: 'ftMade', tiros: 150 },
     { desde: '1946-47', campo: 'ftMade', tiros: 125 },
   ],
+  trueShootingPct: [
+    { desde: '1967-68', campo: 'tirosReales', tiros: 500, porPartido: true },
+    { desde: '1966-67', campo: 'tirosReales', tiros: 494 },
+    { desde: '1961-62', campo: 'tirosReales', tiros: 488 },
+    { desde: '1960-61', campo: 'tirosReales', tiros: 482 },
+    { desde: '1959-60', campo: 'tirosReales', tiros: 457 },
+    { desde: '1953-54', campo: 'tirosReales', tiros: 415 },
+    { desde: '1952-53', campo: 'tirosReales', tiros: 598 },
+    { desde: '1951-52', campo: 'tirosReales', tiros: 564 },
+    { desde: '1949-50', campo: 'tirosReales', tiros: 581 },
+    { desde: '1948-49', campo: 'tirosReales', tiros: 366 },
+    { desde: '1947-48', campo: 'tirosReales', tiros: 293 },
+    { desde: '1946-47', campo: 'tirosReales', tiros: 366 },
+  ],
 };
 
 export const MINIMO_HISTORICO: Record<ShootingPctStat, string> = {
   fieldGoalPct: '2.000 canastas',
   threePointPct: '250 triples',
   freeThrowPct: '1.200 tiros libres',
+  trueShootingPct: '5.000 tiros',
 };
 
 export function esPorcentaje(stat: LeaderStat): stat is ShootingPctStat {
   return stat in MINIMOS;
 }
 
+type Tirador = Pick<LeaderEntry, CampoDeTiro | 'teamGames'>;
+
+function tirosDe(jugador: Tirador, campo: Minimo['campo']): number {
+  return campo === 'tirosReales'
+    ? (jugador.fgAttempted ?? 0) + PESO_TIRO_LIBRE * (jugador.ftAttempted ?? 0)
+    : (jugador[campo] ?? 0);
+}
+
 export function llegaAlMinimoDeTiros(
-  jugador: Pick<LeaderEntry, CampoDeTiro>,
+  jugador: Tirador,
   stat: ShootingPctStat,
   season: string,
   maxPartidos: number,
@@ -65,6 +94,7 @@ export function llegaAlMinimoDeTiros(
   const minimo = MINIMOS[stat].find((m) => season >= m.desde);
   if (!minimo) return false;
 
-  const parte = minimo.porPartido ? Math.min(maxPartidos / PARTIDOS_COMPLETOS, 1) : 1;
-  return (jugador[minimo.campo] ?? 0) >= Math.round(minimo.tiros * parte);
+  const partidos = jugador.teamGames ?? maxPartidos;
+  const parte = minimo.porPartido ? Math.min(partidos / PARTIDOS_COMPLETOS, 1) : 1;
+  return tirosDe(jugador, minimo.campo) >= Math.round(minimo.tiros * parte);
 }

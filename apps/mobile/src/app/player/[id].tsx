@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
+import { Desglose } from '@/components/player/Desglose';
 import { RachasEHitos } from '@/components/player/RachasEHitos';
 import { FavoritePlayerButton } from '@/components/ui/FavoriteButton';
 import { PlayerAvatar } from '@/components/ui/PlayerAvatar';
@@ -38,6 +39,7 @@ import {
   useLineasCarrera,
   usePlayerGameLog,
   usePlayerSeasonStats,
+  usePlayerSplits,
   usePlayoffs,
 } from '@/hooks/usePlayerDetail';
 import { getPositionName } from '@/constants/positions';
@@ -56,18 +58,38 @@ import type {
   PlayerGameLogEntry,
   PlayerInjury,
   PlayerMovement,
+  PlayerSplits,
   SalaryStint,
 } from '@/types/domain';
 
-type TabKey = 'games' | 'career' | 'movements' | 'injuries' | 'contract';
+type TabKey = 'games' | 'splits' | 'career' | 'movements' | 'injuries' | 'contract';
 
 type ListRow =
   | { kind: 'section'; label: string }
   | { kind: 'game'; game: PlayerGameLogEntry }
+  | { kind: 'splitsTable'; splits: PlayerSplits }
   | { kind: 'careerTable'; entries: PlayerCareerEntry[] }
   | { kind: 'movement'; movement: PlayerMovement }
   | { kind: 'injury'; injury: PlayerInjury }
   | { kind: 'contract'; contract: SalaryStint };
+
+const TABS: { valor: TabKey; label: string }[] = [
+  { valor: 'games', label: 'Partidos' },
+  { valor: 'splits', label: 'Desglose' },
+  { valor: 'career', label: 'Carrera' },
+  { valor: 'movements', label: 'Traspasos' },
+  { valor: 'injuries', label: 'Lesiones' },
+  { valor: 'contract', label: 'Contrato' },
+];
+
+const TABS_RETIRADO: typeof TABS = [
+  { valor: 'career', label: 'Carrera' },
+  { valor: 'splits', label: 'Desglose' },
+];
+
+const PRIMERA_CON_PARTIDOS = '2009-10';
+
+type Alcance = 'temporada' | 'total';
 
 type Fase = 'regular' | 'playoffs';
 
@@ -179,10 +201,40 @@ export default function PlayerDetailScreen() {
   } = usePlayerGameLog(playerId, !isRetired, activeSeason);
 
   const [selectedTab, setSelectedTab] = useState<TabKey>('games');
-  const tab: TabKey = isRetired ? 'career' : selectedTab;
+  const hayDesglose = careerSeasons.some((s) => s >= PRIMERA_CON_PARTIDOS);
+  const tabs = (isRetired ? TABS_RETIRADO : TABS).filter(
+    (t) => t.valor !== 'splits' || hayDesglose,
+  );
+  const tab: TabKey = tabs.some((t) => t.valor === selectedTab) ? selectedTab : 'career';
+
+  const [alcance, setAlcance] = useState<Alcance>('temporada');
+  const alcances: { valor: Alcance; label: string }[] = [
+    { valor: 'temporada', label: 'Temporada' },
+    {
+      valor: 'total',
+      label: careerSeasons.every((s) => s >= PRIMERA_CON_PARTIDOS)
+        ? 'Carrera'
+        : `Desde ${PRIMERA_CON_PARTIDOS.slice(0, 4)}`,
+    },
+  ];
+  const {
+    data: splits,
+    isLoading: cargandoSplits,
+    error: errorSplits,
+    refetch: refetchSplits,
+    isRefetching: refetchingSplits,
+  } = usePlayerSplits(
+    playerId,
+    alcance === 'temporada' ? activeSeason : undefined,
+    tab === 'splits' && !!activeSeason,
+  );
 
   const isRefetching =
-    refetchingPlayer || refetchingStats || refetchingGameLog || refetchingCareer;
+    refetchingPlayer ||
+    refetchingStats ||
+    refetchingGameLog ||
+    refetchingCareer ||
+    refetchingSplits;
 
   const handleRefresh = () => {
     refetchPlayer();
@@ -191,6 +243,7 @@ export default function PlayerDetailScreen() {
     refetchCareer();
     refetchPlayoffs();
     refetchAwards();
+    if (tab === 'splits') refetchSplits();
   };
 
   const equiposEnTemporada = new Set(
@@ -200,6 +253,8 @@ export default function PlayerDetailScreen() {
   let rows: ListRow[];
   if (tab === 'games') {
     rows = filasDePartidos(gameLog ?? []);
+  } else if (tab === 'splits') {
+    rows = splits?.total ? [{ kind: 'splitsTable', splits }] : [];
   } else if (tab === 'career') {
     const entries =
       fase === 'playoffs' ? filasPlayoffs(playoffs ?? [], career ?? []) : (career ?? []);
@@ -258,6 +313,7 @@ export default function PlayerDetailScreen() {
         keyExtractor={(item, index) => {
           if (item.kind === 'section') return `seccion-${item.label}-${index}`;
           if (item.kind === 'game') return item.game.gameId;
+          if (item.kind === 'splitsTable') return 'tabla-desglose';
           if (item.kind === 'careerTable') return 'tabla-carrera';
           if (item.kind === 'movement') return item.movement.id;
           if (item.kind === 'injury') return item.injury.id;
@@ -440,7 +496,7 @@ export default function PlayerDetailScreen() {
             )}
 
             {/* Pestañas. Un retirado va directo a Carrera. */}
-            {isRetired ? (
+            {tabs.length === 1 ? (
               <Text style={styles.sectionTitle}>Carrera</Text>
             ) : (
               // Cinco pestañas ya no reparten bien el ancho, asi que la
@@ -452,31 +508,14 @@ export default function PlayerDetailScreen() {
                 style={styles.detailTabsScroll}
                 contentContainerStyle={styles.detailTabs}
               >
-                <DetailTab
-                  label="Partidos"
-                  active={tab === 'games'}
-                  onPress={() => setSelectedTab('games')}
-                />
-                <DetailTab
-                  label="Carrera"
-                  active={tab === 'career'}
-                  onPress={() => setSelectedTab('career')}
-                />
-                <DetailTab
-                  label="Traspasos"
-                  active={tab === 'movements'}
-                  onPress={() => setSelectedTab('movements')}
-                />
-                <DetailTab
-                  label="Lesiones"
-                  active={tab === 'injuries'}
-                  onPress={() => setSelectedTab('injuries')}
-                />
-                <DetailTab
-                  label="Contrato"
-                  active={tab === 'contract'}
-                  onPress={() => setSelectedTab('contract')}
-                />
+                {tabs.map((t) => (
+                  <DetailTab
+                    key={t.valor}
+                    label={t.label}
+                    active={tab === t.valor}
+                    onPress={() => setSelectedTab(t.valor)}
+                  />
+                ))}
               </ScrollView>
             )}
 
@@ -514,6 +553,43 @@ export default function PlayerDetailScreen() {
                     message={`No hay box scores de ${activeSeason ?? 'esta temporada'} en la base de datos. Su carrera y sus medias sí están disponibles.`}
                     compact
                   />
+                )}
+              </>
+            ) : tab === 'splits' ? (
+              <>
+                <Selector
+                  opciones={alcances}
+                  valor={alcance}
+                  onCambio={setAlcance}
+                  style={styles.faseCarrera}
+                />
+                {alcance === 'temporada' && (
+                  <View style={styles.barraTemporada}>
+                    <SeasonButton season={activeSeason} onPress={() => setSeasonPickerOpen(true)} />
+                  </View>
+                )}
+                {cargandoSplits ? (
+                  <LoadingState message="Cargando desglose..." compact />
+                ) : errorSplits ? (
+                  <ErrorState
+                    title="No se puede cargar el desglose"
+                    message="Comprueba tu conexión o inténtalo de nuevo en unos segundos."
+                    onRetry={refetchSplits}
+                    compact
+                  />
+                ) : (
+                  !splits?.total && (
+                    <EmptyState
+                      icon="calendar-outline"
+                      title="Sin partidos cargados"
+                      message={
+                        activeSeason && activeSeason < PRIMERA_CON_PARTIDOS
+                          ? `El desglose empieza en ${PRIMERA_CON_PARTIDOS}.`
+                          : 'No hay partidos de liga regular con los que hacer el desglose.'
+                      }
+                      compact
+                    />
+                  )
                 )}
               </>
             ) : tab === 'career' ? (
@@ -582,6 +658,14 @@ export default function PlayerDetailScreen() {
         renderItem={({ item }) => {
           if (item.kind === 'section') return <SeccionPartidos label={item.label} />;
           if (item.kind === 'game') return <GameLogRow entry={item.game} equipos={equiposEnTemporada} />;
+          if (item.kind === 'splitsTable') {
+            return (
+              <>
+                <Desglose splits={item.splits} />
+                <Text style={styles.notaHuecos}>Solo liga regular.</Text>
+              </>
+            );
+          }
           if (item.kind === 'careerTable') {
             return (
               <>
@@ -605,7 +689,9 @@ export default function PlayerDetailScreen() {
 
       <SeasonPicker
         visible={seasonPickerOpen}
-        seasons={careerSeasons.map((s) => ({ season: s }))}
+        seasons={careerSeasons
+          .filter((s) => tab !== 'splits' || s >= PRIMERA_CON_PARTIDOS)
+          .map((s) => ({ season: s }))}
         selected={activeSeason}
         onSelect={(s) => {
           setPickedSeason(s);

@@ -11,6 +11,7 @@ import {
   fetchPlayoffs,
   fetchTemporadas,
 } from '@/lib/api/players';
+import { fetchPlayerSplits } from '@/lib/api/splits';
 
 export function usePlayer(playerId: string) {
   return useQuery({
@@ -87,6 +88,15 @@ export function useLineasCarrera(playerId: string, enabled: boolean) {
   return useQuery({
     queryKey: ['lineasCarrera', playerId],
     queryFn: () => fetchLineasCarrera(playerId),
+    enabled: !!playerId && enabled,
+    staleTime: 1000 * 60 * 60,
+  });
+}
+
+export function usePlayerSplits(playerId: string, season: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ['playerSplits', playerId, season ?? 'carrera'],
+    queryFn: () => fetchPlayerSplits(playerId, season),
     enabled: !!playerId && enabled,
     staleTime: 1000 * 60 * 60,
   });

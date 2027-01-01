@@ -281,6 +281,33 @@ export type PlayerCareerEntry = {
   wonChampionship: boolean;
 };
 
+export type MediasPlayer = Pick<
+  PlayerCareerEntry,
+  | 'minutes'
+  | 'points'
+  | 'rebounds'
+  | 'assists'
+  | 'steals'
+  | 'blocks'
+  | 'turnovers'
+  | 'fieldGoalPct'
+  | 'threePointPct'
+  | 'freeThrowPct'
+> & { gamesPlayed: number };
+
+export type PlayerSplits = {
+  total?: MediasPlayer;
+  casa?: MediasPlayer;
+  fuera?: MediasPlayer;
+  ultimos?: MediasPlayer;
+  rivales: {
+    teamId: string;
+    abbreviation: string;
+    logoUrl?: string;
+    medias: MediasPlayer;
+  }[];
+};
+
 export type SearchResultPlayer = {
   type: 'player';
   id: string;
@@ -401,7 +428,11 @@ export type DraftYear = {
   }[];
 };
 
-export type ShootingPctStat = 'fieldGoalPct' | 'threePointPct' | 'freeThrowPct';
+export type ShootingPctStat =
+  | 'fieldGoalPct'
+  | 'threePointPct'
+  | 'freeThrowPct'
+  | 'trueShootingPct';
 
 export type LeaderStat =
   | 'points'
@@ -422,6 +453,7 @@ export type LeaderEntry = {
   teamAbbreviation?: string;
   teamLogoUrl?: string;
   gamesPlayed: number;
+  teamGames: number | null;
   minutes: number | null;
   points: number;
   rebounds: number | null;
@@ -432,6 +464,7 @@ export type LeaderEntry = {
   fieldGoalPct: number | null;
   threePointPct: number | null;
   freeThrowPct: number | null;
+  trueShootingPct: number | null;
   fgMade: number | null;
   fgAttempted: number | null;
   fg3Made: number | null;
