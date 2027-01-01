@@ -11,23 +11,29 @@ import { ACTUALIZAR, PartidosWidget } from './PartidosWidget';
 
 const NOMBRE = 'Partidos';
 
-async function atenderWidget({ widgetAction, clickAction, renderWidget }: WidgetTaskHandlerProps) {
+async function atenderWidget({
+  widgetInfo,
+  widgetAction,
+  clickAction,
+  renderWidget,
+}: WidgetTaskHandlerProps) {
   if (widgetAction === 'WIDGET_DELETED') return;
   if (widgetAction === 'WIDGET_CLICK' && clickAction !== ACTUALIZAR) return;
 
+  const alto = widgetInfo.height;
   const guardados = await datosGuardados();
   if (widgetAction === 'WIDGET_RESIZED' && guardados) {
-    renderWidget(<PartidosWidget datos={guardados} />);
+    renderWidget(<PartidosWidget datos={guardados} alto={alto} />);
     return;
   }
 
   if (widgetAction !== 'WIDGET_UPDATE') {
-    renderWidget(<PartidosWidget datos={guardados} actualizando />);
+    renderWidget(<PartidosWidget datos={guardados} alto={alto} actualizando />);
   }
   try {
-    renderWidget(<PartidosWidget datos={await pedirDatos()} />);
+    renderWidget(<PartidosWidget datos={await pedirDatos()} alto={alto} />);
   } catch {
-    renderWidget(<PartidosWidget datos={guardados} />);
+    renderWidget(<PartidosWidget datos={guardados} alto={alto} />);
   }
 }
 
@@ -41,7 +47,7 @@ export async function actualizarWidget(): Promise<void> {
     const datos = await pedirDatos();
     await requestWidgetUpdate({
       widgetName: NOMBRE,
-      renderWidget: () => <PartidosWidget datos={datos} />,
+      renderWidget: ({ height }) => <PartidosWidget datos={datos} alto={height} />,
     });
   } catch {
     return;

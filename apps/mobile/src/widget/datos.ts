@@ -3,17 +3,14 @@ import { fetchGamesBetween } from '@/lib/api/games';
 import { fetchLiveScoreboard } from '@/lib/api/live';
 import { cruzarDirecto } from '@/lib/directo';
 import { getFavoriteIds } from '@/lib/favorites';
+import { addDays, startOfDay } from '@/lib/format';
 import type { Game } from '@/types/domain';
 import { completarLogos, type LogosWidget } from './logos';
 
 const CLAVE = 'widget:partidos';
 const HORA = 3_600_000;
-const HORAS_ATRAS = 14;
-const DIAS_ADELANTE = 7;
 const HORAS_EN_JUEGO = 5;
 const HORAS_PREVIAS = 5;
-const HORAS_JORNADA = 15;
-const MAXIMO_PARTIDOS = 15;
 
 type EquipoWidget = { siglas: string; logo?: string; puntos: number };
 
@@ -39,11 +36,10 @@ function ordenar(partidos: Game[], ahora: number): Game[] {
   const proximos = partidos.filter((p) => p.status === 'scheduled');
   const acabados = partidos.filter((p) => p.status === 'final');
   const siguiente = proximos[0]?.startsAt.getTime() ?? Infinity;
-  if (siguiente - ahora >= HORAS_PREVIAS * HORA) return [...enJuego, ...acabados, ...proximos];
 
-  const finJornada = siguiente + HORAS_JORNADA * HORA;
-  const jornada = proximos.filter((p) => p.startsAt.getTime() < finJornada);
-  return [...enJuego, ...jornada, ...acabados, ...proximos.slice(jornada.length)];
+  return siguiente - ahora < HORAS_PREVIAS * HORA
+    ? [...enJuego, ...proximos, ...acabados]
+    : [...enJuego, ...acabados, ...proximos];
 }
 
 async function conMarcadorEnDirecto(partidos: Game[], ahora: number): Promise<Game[]> {
@@ -62,13 +58,12 @@ async function conMarcadorEnDirecto(partidos: Game[], ahora: number): Promise<Ga
 
 export async function pedirDatos(): Promise<DatosWidget> {
   const ahora = Date.now();
+  const hoy = startOfDay(new Date(ahora));
+  const desde = new Date(Math.min(hoy.getTime(), ahora - HORAS_EN_JUEGO * HORA));
   const [guardados, favoritos, partidos] = await Promise.all([
     datosGuardados(),
     getFavoriteIds('teams'),
-    fetchGamesBetween(
-      new Date(ahora - HORAS_ATRAS * HORA),
-      new Date(ahora + DIAS_ADELANTE * 24 * HORA),
-    ),
+    fetchGamesBetween(desde, addDays(hoy, 2)),
   ]);
 
   const suyos = partidos.filter(
@@ -77,7 +72,7 @@ export async function pedirDatos(): Promise<DatosWidget> {
   const elegidos = ordenar(
     await conMarcadorEnDirecto(favoritos.length > 0 ? suyos : partidos, ahora),
     ahora,
-  ).slice(0, MAXIMO_PARTIDOS);
+  );
 
   const datos: DatosWidget = {
     hayFavoritos: favoritos.length > 0,
