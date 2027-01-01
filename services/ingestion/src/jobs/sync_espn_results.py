@@ -181,6 +181,22 @@ def sync_espn_results(
     completar_segundos(client, [d["id"] for d in finales])
 
 
+def _filas_vacias(client, ids: list[str]) -> dict[str, set[str]]:
+    filas = (
+        client.table("player_game_log")
+        .select(", ".join(("player_id", "game_id", "seconds_played", *CAMPOS_LOG)))
+        .in_("game_id", ids)
+        .eq("minutes", 0)
+        .execute()
+        .data
+    )
+    vacias: dict[str, set[str]] = {}
+    for f in filas:
+        if not f["seconds_played"] and not any(f[campo] for campo in CAMPOS_LOG):
+            vacias.setdefault(f["game_id"], set()).add(f["player_id"])
+    return vacias
+
+
 def _guardar_box_scores(
     client, finales: list[dict], equipo_por_abbr: dict[str, str], refrescar: bool
 ) -> None:
@@ -226,7 +242,9 @@ def _guardar_box_scores(
         )
         if not j["is_archive"]
     ]
+    vacias = _filas_vacias(client, ids) if refrescar else {}
     total_log = 0
+    total_quitadas = 0
     total_titulares = 0
     sin_cruzar: list[str] = []
 
@@ -292,6 +310,18 @@ def _guardar_box_scores(
             client.table("player_game_log").upsert(filas_log).execute()
             total_log += len(filas_log)
 
+        sobran = vacias.get(d["id"], set()) - cruzados.keys()
+        if sobran and not perdidos and len(por_equipo) == 2:
+            (
+                client.table("player_game_log")
+                .delete()
+                .eq("game_id", d["id"])
+                .in_("player_id", sorted(sobran))
+                .execute()
+            )
+            total_quitadas += len(sobran)
+            print(f"   {d['id']}: {len(sobran)} que al final no jugaron")
+
         # Un quinteto puede estar a medias si aquel día faltaba cruzar a alguien
         if filas_titulares and titulares[d["id"]] < TITULARES_POR_PARTIDO:
             client.table("game_starters").upsert(filas_titulares).execute()
@@ -303,6 +333,8 @@ def _guardar_box_scores(
         )
 
     print(f"\n{total_log} lineas de box score y {total_titulares} titulares guardados")
+    if total_quitadas:
+        print(f"   {total_quitadas} lineas vacias quitadas")
     if sin_cruzar:
         unicos = sorted(set(sin_cruzar))
         print(f"   ⚠️ {len(unicos)} jugadores sin cruzar: {', '.join(unicos)}")

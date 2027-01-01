@@ -263,6 +263,8 @@ def get_scoreboard(dia: date) -> list[dict]:
     return [p for p in partidos if p["espn_event_id"]]
 
 
+SIN_MINUTOS = "--"
+
 ETIQUETAS_SIMPLES = {
     "PTS": "points",
     "REB": "rebounds",
@@ -332,6 +334,8 @@ def get_box_score(espn_event_id: str) -> list[dict]:
 
             valores = atleta.get("stats") or []
             if len(valores) < len(etiquetas):
+                continue
+            if dict(zip(etiquetas, valores)).get("MIN") == SIN_MINUTOS:
                 continue
 
             fila = {campo: 0 for campo in CAMPOS_BOX_SCORE}
