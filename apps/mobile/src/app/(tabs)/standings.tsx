@@ -1,25 +1,36 @@
 import { useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import {
+  FlatList,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { TeamLogo } from '@/components/ui/TeamLogo';
 import { Trophy } from '@/components/ui/Trophy';
 import { SeasonButton, SeasonPicker } from '@/components/ui/SeasonPicker';
+import { useSeasonProjection } from '@/hooks/useSeasonProjection';
 import { useStandings, useStandingsSeasons } from '@/hooks/useStandings';
 import { colors, fontFamily, radius, spacing, type } from '@/constants/theme';
-import type { LeagueStanding } from '@/types/domain';
+import type { LeagueStanding, SeasonProjection } from '@/types/domain';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { ErrorState } from '@/components/ui/ErrorState';
 
 type ConferenceFilter = 'East' | 'West';
 
-type Vista = 'balance' | 'sedes' | 'forma';
+type Vista = 'balance' | 'sedes' | 'forma' | 'proyeccion';
 
 const VISTAS: { key: Vista; label: string }[] = [
   { key: 'balance', label: 'Balance' },
   { key: 'sedes', label: 'Casa y fuera' },
   { key: 'forma', label: 'Forma' },
 ];
+
+const VISTA_PROYECCION: { key: Vista; label: string } = { key: 'proyeccion', label: 'Proyección' };
 
 /** Cortes de la tabla: del 7.º al 10.º van al play-in, del 11.º en adelante fuera. */
 function corteAntesDe(posicion: number): string | null {
@@ -30,7 +41,7 @@ function corteAntesDe(posicion: number): string | null {
 
 export default function StandingsScreen() {
   const [conference, setConference] = useState<ConferenceFilter>('East');
-  const [vista, setVista] = useState<Vista>('balance');
+  const [vistaElegida, setVista] = useState<Vista>('balance');
   const [pickedSeason, setPickedSeason] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -40,7 +51,19 @@ export default function StandingsScreen() {
 
   const { data: standings, isLoading, error, refetch, isRefetching } = useStandings(season);
 
-  const filtered = (standings ?? []).filter((s) => s.conference === conference);
+  const { data: proyeccion, refetch: refetchProyeccion } = useSeasonProjection(
+    season,
+    season === seasons?.[0]?.season,
+  );
+  const proyecciones = new Map((proyeccion ?? []).map((p) => [p.teamId, p]));
+  const vistas = proyecciones.size > 0 ? [...VISTAS, VISTA_PROYECCION] : VISTAS;
+  const vista = vistas.some((v) => v.key === vistaElegida) ? vistaElegida : 'balance';
+
+  const deConferencia = (standings ?? []).filter((s) => s.conference === conference);
+  const filtered =
+    vista === 'proyeccion'
+      ? (proyeccion ?? []).flatMap((p) => deConferencia.filter((s) => s.teamId === p.teamId))
+      : deConferencia;
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -78,8 +101,13 @@ export default function StandingsScreen() {
         </Pressable>
       </View>
 
-      <View style={styles.vistaRow}>
-        {VISTAS.map((v) => (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.vistaScroll}
+        contentContainerStyle={styles.vistaRow}
+      >
+        {vistas.map((v) => (
           <Pressable
             key={v.key}
             onPress={() => setVista(v.key)}
@@ -96,7 +124,7 @@ export default function StandingsScreen() {
             </Text>
           </Pressable>
         ))}
-      </View>
+      </ScrollView>
 
       {isLoading && <LoadingState message="Cargando clasificación..." />}
 
@@ -110,7 +138,10 @@ export default function StandingsScreen() {
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
-              onRefresh={() => void refetch()}
+              onRefresh={() => {
+                void refetch();
+                void refetchProyeccion();
+              }}
               tintColor={colors.primary}
               colors={[colors.primary]}
             />
@@ -124,9 +155,15 @@ export default function StandingsScreen() {
                 position={index + 1}
                 season={season}
                 vista={vista}
+                proyeccion={proyecciones.get(item.teamId)}
               />
             </>
           )}
+          ListFooterComponent={
+            vista === 'proyeccion' ? (
+              <Text style={styles.nota}>Estimación que no tiene en cuenta las lesiones.</Text>
+            ) : undefined
+          }
         />
       )}
 
@@ -207,8 +244,41 @@ function StandingsHeaderRow({ vista }: { vista: Vista }) {
           <Text style={[styles.headerText, styles.colLast10]}>Últ. 10</Text>
         </>
       )}
+
+      {vista === 'proyeccion' && (
+        <>
+          <Text style={[styles.headerText, styles.colPrevisto]} maxFontSizeMultiplier={1.1}>
+            Previsto
+          </Text>
+          <Text style={[styles.headerText, styles.colProbabilidad]} maxFontSizeMultiplier={1.1}>
+            Play-in
+          </Text>
+          <Text style={[styles.headerText, styles.colProbabilidad]} maxFontSizeMultiplier={1.1}>
+            Playoffs
+          </Text>
+        </>
+      )}
     </View>
   );
+}
+
+function probabilidadTexto(probabilidad: number): string {
+  if (probabilidad <= 0) return '—';
+  if (probabilidad < 0.01) return '<1%';
+  if (probabilidad >= 1) return '100%';
+  if (probabilidad > 0.99) return '>99%';
+  return `${Math.round(probabilidad * 100)}%`;
+}
+
+function etiquetaFila(
+  standing: LeagueStanding,
+  position: number,
+  proyeccion?: SeasonProjection,
+): string {
+  if (!proyeccion) {
+    return `${position}. ${standing.name}, ${standing.wins} victorias y ${standing.losses} derrotas`;
+  }
+  return `${position}. ${standing.name}, previsión de ${proyeccion.wins} victorias y ${proyeccion.losses} derrotas, entre ${proyeccion.winsLow} y ${proyeccion.winsHigh} victorias. Play-in ${probabilidadTexto(proyeccion.probPlayIn)}, playoffs ${probabilidadTexto(proyeccion.probPlayoffs)}`;
 }
 
 const RACHA_MINIMA = 3;
@@ -250,11 +320,13 @@ function StandingsRow({
   position,
   season,
   vista,
+  proyeccion,
 }: {
   standing: LeagueStanding;
   position: number;
   season?: string;
   vista: Vista;
+  proyeccion?: SeasonProjection;
 }) {
   const diff = standing.pointDifferential;
 
@@ -267,16 +339,27 @@ function StandingsRow({
         })
       }
       accessibilityRole="button"
-      accessibilityLabel={`${position}. ${standing.name}, ${standing.wins} victorias y ${standing.losses} derrotas`}
+      accessibilityLabel={etiquetaFila(
+        standing,
+        position,
+        vista === 'proyeccion' ? proyeccion : undefined,
+      )}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
       <Text style={[styles.positionText, styles.colPosition]}>{position}</Text>
 
       <View style={[styles.colTeam, styles.teamCell]}>
         <TeamLogo logoUrl={standing.logoUrl} abbreviation={standing.abbreviation} size={26} />
-        <Text style={styles.teamName} numberOfLines={1}>
-          {standing.name}
-        </Text>
+        <View style={styles.teamTextos}>
+          <Text style={styles.teamName} numberOfLines={1}>
+            {standing.name}
+          </Text>
+          {vista === 'proyeccion' && proyeccion && (
+            <Text style={styles.teamRango} numberOfLines={1}>
+              {proyeccion.winsLow}–{proyeccion.winsHigh} victorias
+            </Text>
+          )}
+        </View>
         {standing.wonChampionship && <Trophy award="champion" season={season ?? ''} size={20} />}
       </View>
 
@@ -326,6 +409,20 @@ function StandingsRow({
           <TiraResultados resultados={standing.lastResults} />
           <Text style={[styles.statText, styles.colLast10]}>
             {standing.last10Wins}-{standing.last10Losses}
+          </Text>
+        </>
+      )}
+
+      {vista === 'proyeccion' && proyeccion && (
+        <>
+          <Text style={[styles.statText, styles.colPrevisto]}>
+            {proyeccion.wins}-{proyeccion.losses}
+          </Text>
+          <Text style={[styles.statText, styles.statTenue, styles.colProbabilidad]}>
+            {probabilidadTexto(proyeccion.probPlayIn)}
+          </Text>
+          <Text style={[styles.statText, styles.colProbabilidad]}>
+            {probabilidadTexto(proyeccion.probPlayoffs)}
           </Text>
         </>
       )}
@@ -399,6 +496,7 @@ const styles = StyleSheet.create({
     color: colors.primary,
   },
 
+  vistaScroll: { flexGrow: 0, flexShrink: 0 },
   vistaRow: {
     flexDirection: 'row',
     gap: spacing.sm,
@@ -489,6 +587,14 @@ const styles = StyleSheet.create({
     width: 44,
     textAlign: 'center',
   },
+  colPrevisto: {
+    width: 62,
+    textAlign: 'center',
+  },
+  colProbabilidad: {
+    width: 58,
+    textAlign: 'center',
+  },
   tira: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -530,9 +636,20 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingLeft: spacing.xs,
   },
+  teamTextos: { flexShrink: 1 },
   teamName: {
     ...type.teamName,
-    flexShrink: 1,
+  },
+  teamRango: {
+    ...type.caption,
+    fontSize: 12,
+    color: colors.textMuted,
+  },
+  nota: {
+    ...type.caption,
+    fontSize: 12,
+    color: colors.textMuted,
+    paddingTop: spacing.md,
   },
   statText: {
     ...type.stat,

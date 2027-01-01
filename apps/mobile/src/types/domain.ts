@@ -250,6 +250,16 @@ export type LeagueStanding = {
   lastResults: ('W' | 'L')[];
 };
 
+export type SeasonProjection = {
+  teamId: string;
+  wins: number;
+  losses: number;
+  winsLow: number;
+  winsHigh: number;
+  probPlayIn: number;
+  probPlayoffs: number;
+};
+
 export type StandingsSeason = {
   season: string;
   gamesCount: number;

@@ -117,6 +117,53 @@ export type Database = {
           },
         ]
       }
+      season_projections: {
+        Row: {
+          losses: number
+          prob_direct: number
+          prob_play_in: number
+          prob_playoffs: number
+          season: string
+          team_id: string
+          updated_at: string
+          wins: number
+          wins_high: number
+          wins_low: number
+        }
+        Insert: {
+          losses: number
+          prob_direct: number
+          prob_play_in: number
+          prob_playoffs: number
+          season: string
+          team_id: string
+          updated_at?: string
+          wins: number
+          wins_high: number
+          wins_low: number
+        }
+        Update: {
+          losses?: number
+          prob_direct?: number
+          prob_play_in?: number
+          prob_playoffs?: number
+          season?: string
+          team_id?: string
+          updated_at?: string
+          wins?: number
+          wins_high?: number
+          wins_low?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "season_projections_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       old_box_scores: {
         Row: {
           game_id: string
